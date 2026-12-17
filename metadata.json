@@ -1,0 +1,6 @@
+{
+  "name": "BranchConnect – Distributed Office Communication System",
+  "description": "Distributed branch management, registration, and multi-tab branch identity infrastructure powered by Firebase Firestore.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

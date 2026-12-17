@@ -1,0 +1,199 @@
+{
+  "entities": {
+    "Branch": {
+      "title": "Branch",
+      "description": "An office branch registered in the BranchConnect distributed infrastructure.",
+      "type": "object",
+      "properties": {
+        "branchId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z]{3}-[0-9]{2}$",
+          "description": "Unique branch code composed of 3 uppercase city letters, a hyphen, and a 2-digit counter (e.g., BLR-01)."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Official display name of the office branch."
+        },
+        "city": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 60,
+          "description": "City where the branch operates."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active"],
+          "description": "Registration state only. Always set to active."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the branch was registered."
+        },
+        "lastSeen": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when a branch terminal last checked in."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Authenticated user UID that registered or seeded the branch."
+        }
+      },
+      "required": [
+        "branchId",
+        "name",
+        "city",
+        "status",
+        "createdAt",
+        "lastSeen",
+        "createdBy"
+      ]
+    },
+    "BranchCounter": {
+      "title": "BranchCounter",
+      "description": "Atomic sequence counter per 3-letter city prefix used inside Firestore transactions to prevent duplicate branch IDs.",
+      "type": "object",
+      "properties": {
+        "prefix": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 3,
+          "pattern": "^[A-Z]{3}$",
+          "description": "Three-letter uppercase city prefix."
+        },
+        "lastNumber": {
+          "type": "integer",
+          "description": "Highest sequence number allocated for this prefix (1 to 99)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest counter increment."
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Authenticated user UID that incremented the counter."
+        }
+      },
+      "required": [
+        "prefix",
+        "lastNumber",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "SeedSentinel": {
+      "title": "SeedSentinel",
+      "description": "Singleton sentinel document recording one-time initialization of the three default branches.",
+      "type": "object",
+      "properties": {
+        "seeded": {
+          "type": "boolean",
+          "description": "True once initial branches have been created."
+        },
+        "seededAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when seeding completed."
+        },
+        "seededBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Authenticated user UID that executed initial seeding."
+        }
+      },
+      "required": [
+        "seeded",
+        "seededAt",
+        "seededBy"
+      ]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "A branch-to-branch communication message stored in Firestore.",
+      "type": "object",
+      "properties": {
+        "messageId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique Firestore message identifier matching the document ID."
+        },
+        "senderBranchId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z]{3}-[0-9]{2}$",
+          "description": "Branch ID of the sending office."
+        },
+        "recipientBranchId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z]{3}-[0-9]{2}$",
+          "description": "Branch ID of the receiving office."
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "Plain-text message body."
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-generated timestamp when the message was sent."
+        },
+        "deliveryStatus": {
+          "type": "string",
+          "enum": ["sent", "delivered", "read"],
+          "description": "Delivery lifecycle status of the message."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Authenticated user UID that dispatched the message."
+        }
+      },
+      "required": [
+        "messageId",
+        "senderBranchId",
+        "recipientBranchId",
+        "content",
+        "timestamp",
+        "deliveryStatus",
+        "createdBy"
+      ]
+    }
+  },
+  "firestore": {
+    "/branches/{branchId}": {
+      "schema": { "$ref": "#/entities/Branch" },
+      "description": "Registered office branches indexed by deterministic branchId (e.g., BLR-01, MUM-01, DEL-01)."
+    },
+    "/branchCounters/{prefix}": {
+      "schema": { "$ref": "#/entities/BranchCounter" },
+      "description": "Per-city-prefix transactional sequence counters for collision-free branch ID generation."
+    },
+    "/system/{docId}": {
+      "schema": { "$ref": "#/entities/SeedSentinel" },
+      "description": "System initialization metadata (restricted to docId == initialSeed)."
+    },
+    "/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/Message" },
+      "description": "Inter-branch messages addressed by senderBranchId and recipientBranchId."
+    }
+  }
+}

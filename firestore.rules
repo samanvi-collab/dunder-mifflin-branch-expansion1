@@ -1,0 +1,260 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Security Primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidBranchId(branchId) {
+      return branchId is string
+        && branchId.size() == 6
+        && branchId.matches('^[A-Z]{3}-[0-9]{2}$');
+    }
+
+    function isValidPrefix(prefix) {
+      return prefix is string
+        && prefix.size() == 3
+        && prefix.matches('^[A-Z]{3}$');
+    }
+
+    function isValidBranch(data, branchId) {
+      return data.keys().hasAll([
+          'branchId',
+          'name',
+          'city',
+          'status',
+          'createdAt',
+          'lastSeen',
+          'createdBy'
+        ])
+        && data.keys().hasOnly([
+          'branchId',
+          'name',
+          'city',
+          'status',
+          'createdAt',
+          'lastSeen',
+          'createdBy'
+        ])
+        && isValidBranchId(data.branchId)
+        && data.branchId == branchId
+        && data.name is string
+        && data.name.size() >= 2
+        && data.name.size() <= 80
+        && data.city is string
+        && data.city.size() >= 3
+        && data.city.size() <= 60
+        && data.status is string
+        && data.status == 'active'
+        && data.createdAt is timestamp
+        && data.lastSeen is timestamp
+        && data.createdBy is string
+        && data.createdBy.size() >= 1
+        && data.createdBy.size() <= 128;
+    }
+
+    function isValidBranchCounter(data, prefix) {
+      return data.keys().hasAll(['prefix', 'lastNumber', 'updatedAt', 'updatedBy'])
+        && data.keys().hasOnly(['prefix', 'lastNumber', 'updatedAt', 'updatedBy'])
+        && isValidPrefix(data.prefix)
+        && data.prefix == prefix
+        && data.lastNumber is int
+        && data.lastNumber >= 1
+        && data.lastNumber <= 99
+        && data.updatedAt is timestamp
+        && data.updatedBy is string
+        && data.updatedBy.size() >= 1
+        && data.updatedBy.size() <= 128;
+    }
+
+    function isValidSeedSentinel(data) {
+      return data.keys().hasAll(['seeded', 'seededAt', 'seededBy'])
+        && data.keys().hasOnly(['seeded', 'seededAt', 'seededBy'])
+        && data.seeded is bool
+        && data.seeded == true
+        && data.seededAt is timestamp
+        && data.seededBy is string
+        && data.seededBy.size() >= 1
+        && data.seededBy.size() <= 128;
+    }
+
+    function isValidMessage(data, messageId) {
+      return data.keys().hasAll([
+          'messageId',
+          'senderBranchId',
+          'recipientBranchId',
+          'content',
+          'timestamp',
+          'deliveryStatus',
+          'createdBy'
+        ])
+        && data.keys().hasOnly([
+          'messageId',
+          'senderBranchId',
+          'recipientBranchId',
+          'content',
+          'timestamp',
+          'deliveryStatus',
+          'createdBy'
+        ])
+        && isValidId(data.messageId)
+        && data.messageId == messageId
+        && isValidBranchId(data.senderBranchId)
+        && isValidBranchId(data.recipientBranchId)
+        && data.senderBranchId != data.recipientBranchId
+        && data.content is string
+        && data.content.size() >= 1
+        && data.content.size() <= 2000
+        && data.timestamp is timestamp
+        && data.deliveryStatus is string
+        && data.deliveryStatus in ['sent', 'delivered', 'read']
+        && data.createdBy is string
+        && data.createdBy.size() >= 1
+        && data.createdBy.size() <= 128;
+    }
+
+    // Office Branches Collection: branches/{branchId}
+    match /branches/{branchId} {
+      allow get: if isVerifiedUser()
+        && isValidBranchId(branchId)
+        && (resource == null || existing().status == 'active');
+
+      allow list: if isVerifiedUser()
+        && existing().status == 'active';
+
+      allow create: if isVerifiedUser()
+        && isValidBranchId(branchId)
+        && isValidBranch(incoming(), branchId)
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().lastSeen == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidBranchId(branchId)
+        && isValidBranch(incoming(), branchId)
+        && existing().status == 'active'
+        && incoming().branchId == existing().branchId
+        && incoming().city == existing().city
+        && incoming().status == existing().status
+        && incoming().createdAt == existing().createdAt
+        && incoming().createdBy == existing().createdBy
+        && incoming().lastSeen == request.time
+        && (
+          // Action 1: Check-in / presence timestamp update by any verified operator tab
+          incoming().diff(existing()).affectedKeys().hasOnly(['lastSeen'])
+          ||
+          // Action 2: Branch rename by the registering operator
+          (
+            existing().createdBy == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'lastSeen'])
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // Transactional City Prefix Sequence Counters: branchCounters/{prefix}
+    match /branchCounters/{prefix} {
+      allow get: if isVerifiedUser() && isValidPrefix(prefix);
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidPrefix(prefix)
+        && isValidBranchCounter(incoming(), prefix)
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidPrefix(prefix)
+        && isValidBranchCounter(incoming(), prefix)
+        && incoming().prefix == existing().prefix
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().lastNumber > existing().lastNumber
+        && incoming().diff(existing()).affectedKeys().hasOnly(['lastNumber', 'updatedAt', 'updatedBy']);
+
+      allow delete: if false;
+    }
+
+    // System Initialization Sentinel: system/initialSeed
+    match /system/{docId} {
+      allow get: if isVerifiedUser() && docId == 'initialSeed';
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && docId == 'initialSeed'
+        && isValidSeedSentinel(incoming())
+        && incoming().seededBy == request.auth.uid
+        && incoming().seededAt == request.time;
+
+      allow update, delete: if false;
+    }
+
+    // Branch-to-Branch Communication Messages: messages/{messageId}
+    match /messages/{messageId} {
+      allow get: if isVerifiedUser()
+        && isValidId(messageId)
+        && (
+          resource == null
+          || existing().recipientBranchId is string
+          || existing().senderBranchId is string
+        );
+
+      allow list: if isVerifiedUser()
+        && (
+          existing().recipientBranchId is string
+          || existing().senderBranchId is string
+        );
+
+      allow create: if isVerifiedUser()
+        && isValidId(messageId)
+        && isValidMessage(incoming(), messageId)
+        && incoming().createdBy == request.auth.uid
+        && incoming().timestamp == request.time
+        && incoming().deliveryStatus == 'sent'
+        && exists(/databases/$(database)/documents/branches/$(incoming().senderBranchId))
+        && exists(/databases/$(database)/documents/branches/$(incoming().recipientBranchId));
+
+      allow update: if isVerifiedUser()
+        && isValidId(messageId)
+        && isValidMessage(incoming(), messageId)
+        && existing().deliveryStatus != 'read'
+        && incoming().messageId == existing().messageId
+        && incoming().senderBranchId == existing().senderBranchId
+        && incoming().recipientBranchId == existing().recipientBranchId
+        && incoming().content == existing().content
+        && incoming().timestamp == existing().timestamp
+        && incoming().createdBy == existing().createdBy
+        && incoming().diff(existing()).affectedKeys().hasOnly(['deliveryStatus'])
+        && (
+          (existing().deliveryStatus == 'sent' && incoming().deliveryStatus in ['delivered', 'read'])
+          || (existing().deliveryStatus == 'delivered' && incoming().deliveryStatus == 'read')
+        );
+
+      allow delete: if false;
+    }
+  }
+}

@@ -3,19 +3,26 @@ import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { AuthGate } from './components/AuthGate';
 import { DashboardLayout } from './components/DashboardLayout';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { auth } from './firebase/config';
+import { auth, isFirebaseConfigured } from './firebase/config';
 import { useBranchMessages } from './hooks/useBranchMessages';
+import { useResourceManagement } from './hooks/useResourceManagement';
+import { useSmartOfficeMonitoring } from './hooks/useSmartOfficeMonitoring';
+import { AnalyticsPage } from './pages/AnalyticsPage';
 import { BranchesPage } from './pages/BranchesPage';
 import { BranchSelectionPage } from './pages/BranchSelectionPage';
 import { MessagesPage } from './pages/MessagesPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { RegisterBranchPage } from './pages/RegisterBranchPage';
+import { ResourceManagementPage } from './pages/ResourceManagementPage';
+import { SmartOfficeMonitoringPage } from './pages/SmartOfficeMonitoringPage';
+import { UnifiedAlertCenterPage } from './pages/UnifiedAlertCenterPage';
 import {
   ensureInitialBranchesSeeded,
   subscribeToBranches,
   updateBranchLastSeen,
 } from './services/branchService';
 import { getTabSelectedBranchId, setTabSelectedBranchId } from './services/tabSessionService';
+import { buildUnifiedAlerts, type UnifiedAlertItem } from './services/unifiedAlertService';
 import type { Branch, DashboardSection } from './types/branch';
 
 function BranchConnectApp() {
@@ -29,6 +36,10 @@ function BranchConnectApp() {
   );
   const [selectingBranchId, setSelectingBranchId] = useState<string | null>(null);
   const [isCheckingIn, setIsCheckingIn] = useState(false);
+  const [preferredChatPartnerId, setPreferredChatPartnerId] = useState<string | null>(null);
+  const [acknowledgedTransferKeys, setAcknowledgedTransferKeys] = useState<Set<string>>(
+    () => new Set()
+  );
   const [firestoreError, setFirestoreError] = useState<Error | null>(null);
 
   useEffect(() => {
@@ -83,6 +94,71 @@ function BranchConnectApp() {
     isAuthenticated: Boolean(authReady && uid && emailVerified),
   });
 
+  const monitoring = useSmartOfficeMonitoring({
+    branches,
+    selectedBranchId,
+  });
+
+  const resourceState = useResourceManagement({
+    branches,
+  });
+
+  const unifiedAlerts = useMemo(
+    () =>
+      buildUnifiedAlerts({
+        monitoringAlerts: monitoring.alerts,
+        lowStockAlerts: resourceState.lowStockAlerts,
+        transferRequests: resourceState.requests,
+        acknowledgedTransferKeys,
+      }),
+    [
+      monitoring.alerts,
+      resourceState.lowStockAlerts,
+      resourceState.requests,
+      acknowledgedTransferKeys,
+    ]
+  );
+
+  const handleAcknowledgeUnifiedAlert = useCallback(
+    (item: UnifiedAlertItem) => {
+      if (item.sourceKind === 'monitoring') {
+        monitoring.acknowledgeAlert(item.sourceId);
+      } else if (item.sourceKind === 'low_stock') {
+        resourceState.acknowledgeLowStockAlert(item.sourceId);
+      } else {
+        setAcknowledgedTransferKeys((prev) => {
+          const next = new Set(prev);
+          next.add(item.sourceId);
+          return next;
+        });
+      }
+    },
+    [monitoring, resourceState]
+  );
+
+  const handleAcknowledgeAllUnifiedAlerts = useCallback(
+    (items: UnifiedAlertItem[]) => {
+      const transferIdsToAck: string[] = [];
+      for (const item of items) {
+        if (item.sourceKind === 'monitoring') {
+          monitoring.acknowledgeAlert(item.sourceId);
+        } else if (item.sourceKind === 'low_stock') {
+          resourceState.acknowledgeLowStockAlert(item.sourceId);
+        } else {
+          transferIdsToAck.push(item.sourceId);
+        }
+      }
+      if (transferIdsToAck.length > 0) {
+        setAcknowledgedTransferKeys((prev) => {
+          const next = new Set(prev);
+          for (const key of transferIdsToAck) next.add(key);
+          return next;
+        });
+      }
+    },
+    [monitoring, resourceState]
+  );
+
   if (firestoreError) {
     throw firestoreError;
   }
@@ -134,10 +210,29 @@ function BranchConnectApp() {
     await signOut(auth);
   }, []);
 
+  if (!isFirebaseConfigured) {
+    return (
+      <div className="min-h-screen na-shell-bg flex items-center justify-center p-6">
+        <div className="w-full max-w-lg na-glass-panel rounded-3xl p-8">
+          <h1 className="text-xl font-bold text-[#1E1B1A]">Firebase Configuration Required</h1>
+          <p className="mt-2 text-sm text-[#5A524D] leading-relaxed">
+            BranchConnect requires valid Firebase client configuration before connecting to
+            Firestore. Populate your <span className="font-mono text-[#8A5A62]">.env</span> file
+            using the variables listed in{' '}
+            <span className="font-mono text-[#8A5A62]">.env.example</span> or verify{' '}
+            <span className="font-mono text-[#8A5A62]">firebase-applet-config.json</span>.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   if (!authReady) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-        <p className="text-sm text-slate-600">Initializing BranchConnect workspace...</p>
+      <div className="min-h-screen na-shell-bg flex items-center justify-center p-6">
+        <p className="text-sm text-[#6E6560] font-mono">
+          Initializing BranchConnect Workspace...
+        </p>
       </div>
     );
   }
@@ -148,17 +243,17 @@ function BranchConnectApp() {
 
   if (!user.emailVerified) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-        <div className="w-full max-w-md bg-white border border-slate-200 rounded-xl p-8">
-          <h1 className="text-lg font-semibold text-slate-900">Email Verification Required</h1>
-          <p className="mt-2 text-sm text-slate-600">
+      <div className="min-h-screen na-shell-bg flex items-center justify-center p-6">
+        <div className="w-full max-w-md na-glass-panel rounded-3xl p-8">
+          <h1 className="text-xl font-semibold text-[#1E1B1A]">Email Verification Required</h1>
+          <p className="mt-2 text-sm text-[#5A524D]">
             Firestore access requires a verified email address. Please sign in with a verified
             Google account.
           </p>
           <button
             type="button"
             onClick={handleSignOut}
-            className="mt-6 px-4 py-2 text-sm font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 cursor-pointer"
+            className="mt-6 px-5 py-2.5 text-sm font-medium text-white bg-[#1E1B1A] rounded-full hover:bg-[#352F2D] transition-colors cursor-pointer"
           >
             Sign Out
           </button>
@@ -173,8 +268,16 @@ function BranchConnectApp() {
       onNavigate={setActiveSection}
       user={user}
       onSignOut={handleSignOut}
+      branches={branches}
       selectedBranch={selectedBranch}
-      unreadMessagesCount={messageState.unreadCount}
+      onSelectBranch={handleSelectBranch}
+      onRefreshCheckIn={handleRefreshCheckIn}
+      messageState={messageState}
+      monitoringAlertCount={monitoring.unacknowledgedAlertCount}
+      resourceBadgeCount={resourceState.unacknowledgedAlertCount + resourceState.pendingRequestCount}
+      unifiedAlerts={unifiedAlerts}
+      onAcknowledgeUnifiedAlert={handleAcknowledgeUnifiedAlert}
+      onSelectChatPartner={setPreferredChatPartnerId}
     >
       {activeSection === 'overview' && (
         <OverviewPage
@@ -182,6 +285,11 @@ function BranchConnectApp() {
           isLoading={isLoadingBranches}
           selectedBranch={selectedBranch}
           selectedBranchId={selectedBranchId}
+          userId={user.uid}
+          messageState={messageState}
+          monitoring={monitoring}
+          resourceState={resourceState}
+          preferredChatPartnerId={preferredChatPartnerId}
           onSelectBranch={handleSelectBranch}
           onRefreshCheckIn={handleRefreshCheckIn}
           onNavigate={setActiveSection}
@@ -211,12 +319,46 @@ function BranchConnectApp() {
         />
       )}
 
+      {activeSection === 'monitoring' && (
+        <SmartOfficeMonitoringPage
+          branches={branches}
+          selectedBranch={selectedBranch}
+          selectedBranchId={selectedBranchId}
+          onSelectBranch={handleSelectBranch}
+          monitoring={monitoring}
+        />
+      )}
+
+      {activeSection === 'resources' && (
+        <ResourceManagementPage
+          branches={branches}
+          selectedBranch={selectedBranch}
+          selectedBranchId={selectedBranchId}
+          onSelectBranch={handleSelectBranch}
+          resourceState={resourceState}
+        />
+      )}
+
+      {activeSection === 'alerts' && (
+        <UnifiedAlertCenterPage
+          branches={branches}
+          selectedBranch={selectedBranch}
+          selectedBranchId={selectedBranchId}
+          unifiedAlerts={unifiedAlerts}
+          onSelectBranch={handleSelectBranch}
+          onAcknowledgeAlert={handleAcknowledgeUnifiedAlert}
+          onAcknowledgeAll={handleAcknowledgeAllUnifiedAlerts}
+          onNavigate={setActiveSection}
+        />
+      )}
+
       {activeSection === 'select' && (
         <BranchSelectionPage
           branches={branches}
           isLoading={isLoadingBranches}
           selectedBranch={selectedBranch}
           selectedBranchId={selectedBranchId}
+          mergedMessages={selectedBranch ? messageState.mergedMessages : []}
           onSelectBranch={handleSelectBranch}
           onClearSelection={handleClearSelection}
           selectingBranchId={selectingBranchId}
@@ -230,8 +372,17 @@ function BranchConnectApp() {
           onBranchRegistered={handleBranchRegistered}
           onSelectBranchForTab={async (branchId) => {
             await handleSelectBranch(branchId);
-            setActiveSection('select');
+            setActiveSection('overview');
           }}
+        />
+      )}
+
+      {activeSection === 'analytics' && (
+        <AnalyticsPage
+          selectedBranch={selectedBranch}
+          branches={branches}
+          messageState={messageState}
+          onNavigate={setActiveSection}
         />
       )}
     </DashboardLayout>

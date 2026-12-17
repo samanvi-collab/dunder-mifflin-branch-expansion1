@@ -69,24 +69,26 @@ export function MessagesPage({
     return (
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Branch Messaging</h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <h1 className="font-editorial text-3xl sm:text-4xl font-semibold tracking-tight text-[#1E1B1A]">
+            Branch Messaging
+          </h1>
+          <p className="mt-1 text-sm text-[#5C534E]">
             Real-time inter-branch messaging backed by Firebase Firestore listeners.
           </p>
         </div>
 
-        <section className="bg-white border border-slate-200 rounded-xl p-8 max-w-xl">
-          <h2 className="text-lg font-semibold text-slate-900">
+        <section className="na-glass-panel rounded-3xl p-8 max-w-xl">
+          <h2 className="text-lg font-semibold text-[#1E1B1A]">
             Assign a branch identity to this tab first
           </h2>
-          <p className="mt-2 text-sm text-slate-600 leading-relaxed">
+          <p className="mt-2 text-sm text-[#5C534E] leading-relaxed">
             Every message requires an active sender branch. Select which branch this browser tab
             represents before composing or receiving real-time messages.
           </p>
           <button
             type="button"
             onClick={() => onNavigate('select')}
-            className="mt-5 inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-blue-700 rounded-lg hover:bg-blue-800 transition-colors whitespace-nowrap cursor-pointer"
+            className="mt-5 inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-[#1E1B1A] rounded-full hover:bg-[#352F2D] transition-colors whitespace-nowrap cursor-pointer"
           >
             <ArrowLeftRight className="w-4 h-4" aria-hidden="true" />
             Select Branch for This Tab
@@ -100,32 +102,32 @@ export function MessagesPage({
     <div className="space-y-8">
       <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="font-editorial text-3xl sm:text-4xl font-semibold tracking-tight text-[#1E1B1A]">
             Branch-to-Branch Messaging
           </h1>
-          <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-slate-600">
+          <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-[#5C534E]">
             <span>
               Operating as{' '}
-              <span className="font-mono font-semibold text-slate-900 tabular-nums">
+              <span className="font-mono font-semibold text-[#9F6B74] tabular-nums">
                 {selectedBranch.branchId}
               </span>{' '}
               ({selectedBranch.name})
             </span>
-            <span className="text-slate-300" aria-hidden="true">
+            <span className="text-[#B8ADA5]" aria-hidden="true">
               ·
             </span>
             {connectionState === 'offline' ? (
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-700">
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#B4691E]">
                 <WifiOff className="w-3.5 h-3.5" aria-hidden="true" />
                 Offline (cached view)
               </span>
             ) : connectionState === 'error' ? (
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-red-700">
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#B83B4B]">
                 <AlertCircle className="w-3.5 h-3.5" aria-hidden="true" />
                 Listener interrupted
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#2B7A5B]">
                 <Wifi className="w-3.5 h-3.5" aria-hidden="true" />
                 {fromCache ? 'Syncing Firestore cache...' : 'Real-time listeners active'}
               </span>
@@ -137,17 +139,17 @@ export function MessagesPage({
           <button
             type="button"
             onClick={reconnectListeners}
-            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-[#1E1B1A] bg-white/85 border border-[#1E1B1A]/12 rounded-full hover:border-[#9F6B74]/40 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+            <RefreshCw className="w-3.5 h-3.5 text-[#9F6B74]" aria-hidden="true" />
             Reconnect Listeners
           </button>
           <button
             type="button"
             onClick={() => onNavigate('select')}
-            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-[#1E1B1A] bg-white/85 border border-[#1E1B1A]/12 rounded-full hover:border-[#9F6B74]/40 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <ArrowLeftRight className="w-3.5 h-3.5" aria-hidden="true" />
+            <ArrowLeftRight className="w-3.5 h-3.5 text-[#8A6A9E]" aria-hidden="true" />
             Switch Sender Branch
           </button>
         </div>
@@ -156,13 +158,13 @@ export function MessagesPage({
       {!isOnline && (
         <div
           role="alert"
-          className="p-4 bg-amber-50 border border-amber-200 rounded-xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-amber-900"
+          className="p-4 bg-[#FAF2E6] border border-[#B4691E]/25 rounded-3xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-[#9B5816]"
         >
           <div className="flex items-start gap-2.5">
-            <WifiOff className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+            <WifiOff className="w-4 h-4 text-[#B4691E] shrink-0 mt-0.5" aria-hidden="true" />
             <div>
               <p className="font-semibold">Internet connection lost</p>
-              <p className="mt-0.5 text-amber-800">
+              <p className="mt-0.5 text-[#7C5221]">
                 Real-time Firestore sync is paused. Listeners will recover automatically when your
                 connection returns.
               </p>
@@ -174,10 +176,10 @@ export function MessagesPage({
       {listenerError && (
         <div
           role="alert"
-          className="p-4 bg-red-50 border border-red-200 rounded-xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-red-800"
+          className="p-4 bg-[#FDEEEF] border border-[#B83B4B]/25 rounded-3xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-[#9C2A39]"
         >
           <div className="flex items-start gap-2.5">
-            <AlertCircle className="w-4 h-4 text-red-700 shrink-0 mt-0.5" aria-hidden="true" />
+            <AlertCircle className="w-4 h-4 text-[#B83B4B] shrink-0 mt-0.5" aria-hidden="true" />
             <div>
               <p className="font-semibold">Real-time listener error</p>
               <p className="mt-0.5">{listenerError}</p>
@@ -186,7 +188,7 @@ export function MessagesPage({
           <button
             type="button"
             onClick={reconnectListeners}
-            className="px-3 py-1.5 font-medium text-red-900 bg-white border border-red-300 rounded-lg hover:bg-red-100 whitespace-nowrap shrink-0 cursor-pointer"
+            className="px-3.5 py-1.5 font-medium text-[#9C2A39] bg-white border border-[#B83B4B]/25 rounded-full hover:bg-[#FAF7F2] whitespace-nowrap shrink-0 cursor-pointer"
           >
             Retry Connection
           </button>
@@ -194,10 +196,10 @@ export function MessagesPage({
       )}
 
       {usingFallbackQuery && (
-        <div className="p-3.5 bg-slate-100 border border-slate-200 rounded-xl text-xs text-slate-700">
-          Composite indexes from <span className="font-mono">firestore.indexes.json</span> are not
-          deployed yet on this project; using single-field real-time listeners with client-side
-          chronological sorting.
+        <div className="p-3.5 na-glass-subpanel rounded-2xl text-xs text-[#5C534E]">
+          Composite indexes from <span className="font-mono text-[#9F6B74]">firestore.indexes.json</span>{' '}
+          are not deployed yet on this project; using single-field real-time listeners with
+          client-side chronological sorting.
         </div>
       )}
 
@@ -211,16 +213,16 @@ export function MessagesPage({
           />
         </div>
 
-        <section className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-6 space-y-5">
+        <section className="lg:col-span-7 na-glass-panel rounded-3xl p-6 space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg w-fit">
+            <div className="flex items-center gap-1 p-1 bg-[#FAF6F0] border border-[#1E1B1A]/8 rounded-xl w-fit">
               <button
                 type="button"
                 onClick={() => setActiveBox('all')}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums ${
+                className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums ${
                   activeBox === 'all'
-                    ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white text-[#1E1B1A] border border-[#9F6B74]/22 shadow-xs'
+                    : 'text-[#6E655F] hover:text-[#1E1B1A]'
                 }`}
               >
                 Chronological ({mergedMessages.length})
@@ -228,10 +230,10 @@ export function MessagesPage({
               <button
                 type="button"
                 onClick={() => setActiveBox('received')}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums ${
+                className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums ${
                   activeBox === 'received'
-                    ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white text-[#1E1B1A] border border-[#9F6B74]/22 shadow-xs'
+                    : 'text-[#6E655F] hover:text-[#1E1B1A]'
                 }`}
               >
                 Received ({receivedMessages.length})
@@ -239,10 +241,10 @@ export function MessagesPage({
               <button
                 type="button"
                 onClick={() => setActiveBox('sent')}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums ${
+                className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums ${
                   activeBox === 'sent'
-                    ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white text-[#1E1B1A] border border-[#9F6B74]/22 shadow-xs'
+                    : 'text-[#6E655F] hover:text-[#1E1B1A]'
                 }`}
               >
                 Sent ({sentMessages.length})
@@ -253,7 +255,7 @@ export function MessagesPage({
               value={partnerFilter}
               onChange={(e) => setPartnerFilter(e.target.value)}
               aria-label="Filter by partner branch"
-              className="px-3 py-1.5 text-xs text-slate-700 bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-blue-700"
+              className="na-input px-3 py-1.5 text-xs rounded-xl cursor-pointer"
             >
               <option value="ALL">All branches</option>
               {otherBranches.map((b) => (

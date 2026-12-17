@@ -24,7 +24,16 @@ export interface BranchCounter {
   updatedBy: string;
 }
 
-export type DashboardSection = 'overview' | 'branches' | 'messages' | 'select' | 'register';
+export type DashboardSection =
+  | 'overview'
+  | 'branches'
+  | 'messages'
+  | 'monitoring'
+  | 'resources'
+  | 'alerts'
+  | 'select'
+  | 'register'
+  | 'analytics';
 
 export enum OperationType {
   CREATE = 'create',

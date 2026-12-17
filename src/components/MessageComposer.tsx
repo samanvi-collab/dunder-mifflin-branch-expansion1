@@ -78,29 +78,31 @@ export function MessageComposer({
   };
 
   return (
-    <section className="bg-white border border-slate-200 rounded-xl p-6">
-      <h2 className="text-lg font-semibold text-slate-900">Compose Branch Message</h2>
-      <p className="mt-1 text-xs text-slate-500">
+    <section className="na-glass-panel rounded-3xl p-6">
+      <h2 className="text-lg font-semibold text-[#1E1B1A]">Compose Branch Message</h2>
+      <p className="mt-1 text-xs text-[#6E655F]">
         Dispatch an inter-branch message stored directly in Firestore.
       </p>
 
       <form onSubmit={handleSubmit} className="mt-5 space-y-5">
         <div>
-          <label className="block text-xs font-medium text-slate-500">Current Sender Branch</label>
-          <div className="mt-1.5 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 flex items-center justify-between gap-2">
+          <label className="block text-xs font-medium text-[#6E655F]">Current Sender Branch</label>
+          <div className="na-glass-subpanel mt-1.5 px-3.5 py-2.5 rounded-2xl text-sm text-[#1E1B1A] flex items-center justify-between gap-2">
             <span className="font-medium truncate">
-              <span className="font-mono font-semibold tabular-nums">{senderBranch.branchId}</span>
-              <span className="mx-1.5 text-slate-400" aria-hidden="true">
+              <span className="font-mono font-semibold text-[#9F6B74] tabular-nums">
+                {senderBranch.branchId}
+              </span>
+              <span className="mx-1.5 text-[#B8ADA5]" aria-hidden="true">
                 ·
               </span>
               <span>{senderBranch.name}</span>
             </span>
-            <span className="text-xs text-slate-500 shrink-0">{senderBranch.city}</span>
+            <span className="text-xs text-[#6E655F] shrink-0">{senderBranch.city}</span>
           </div>
         </div>
 
         <div>
-          <label htmlFor="recipient-branch" className="block text-sm font-medium text-slate-800">
+          <label htmlFor="recipient-branch" className="block text-sm font-medium text-[#1E1B1A]">
             Recipient branch
           </label>
           <select
@@ -109,7 +111,7 @@ export function MessageComposer({
             onChange={(e) => setRecipientBranchId(e.target.value)}
             disabled={recipientOptions.length === 0 || isSending}
             required
-            className="mt-1.5 w-full px-3.5 py-2.5 text-sm text-slate-900 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
+            className="na-input mt-1.5 w-full px-3.5 py-2.5 text-sm rounded-xl cursor-pointer"
           >
             {recipientOptions.length === 0 ? (
               <option value="">No other branches available</option>
@@ -125,10 +127,10 @@ export function MessageComposer({
 
         <div>
           <div className="flex items-center justify-between gap-2">
-            <label htmlFor="message-content" className="block text-sm font-medium text-slate-800">
+            <label htmlFor="message-content" className="block text-sm font-medium text-[#1E1B1A]">
               Message
             </label>
-            <span className="text-xs font-mono text-slate-500 tabular-nums">
+            <span className="text-xs font-mono text-[#6E655F] tabular-nums">
               {content.trim().length} / {MESSAGE_SCHEMA_LIMITS.CONTENT_MAX_LENGTH}
             </span>
           </div>
@@ -140,16 +142,16 @@ export function MessageComposer({
             value={content}
             onChange={(e) => setContent(e.target.value)}
             placeholder="Write an operational update or dispatch note for the recipient branch..."
-            className="mt-1.5 w-full px-3.5 py-2.5 text-sm text-slate-900 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700 resize-y"
+            className="na-input mt-1.5 w-full px-3.5 py-2.5 text-sm rounded-2xl resize-y"
           />
         </div>
 
         {!isOnline && (
           <div
             role="status"
-            className="p-3 bg-amber-50 border border-amber-200 rounded-lg flex items-center gap-2 text-xs text-amber-900"
+            className="p-3 bg-[#FAF2E6] border border-[#B4691E]/25 rounded-2xl flex items-center gap-2 text-xs text-[#9B5816]"
           >
-            <WifiOff className="w-4 h-4 text-amber-700 shrink-0" aria-hidden="true" />
+            <WifiOff className="w-4 h-4 text-[#B4691E] shrink-0" aria-hidden="true" />
             <span>You are currently offline. Reconnect to send new messages.</span>
           </div>
         )}
@@ -157,14 +159,14 @@ export function MessageComposer({
         {errorMessage && (
           <div
             role="alert"
-            className="p-3 bg-red-50 border border-red-200 rounded-lg flex items-center justify-between gap-3 text-xs text-red-700"
+            className="p-3 bg-[#FDEEEF] border border-[#B83B4B]/25 rounded-2xl flex items-center justify-between gap-3 text-xs text-[#9C2A39]"
           >
             <span>{errorMessage}</span>
             {isOnline && content.trim().length > 0 && (
               <button
                 type="button"
                 onClick={() => void submitMessage()}
-                className="px-2.5 py-1 font-medium text-red-800 bg-white border border-red-300 rounded hover:bg-red-100 whitespace-nowrap shrink-0 cursor-pointer"
+                className="px-2.5 py-1 font-medium text-[#9C2A39] bg-white border border-[#B83B4B]/25 rounded-full hover:bg-[#FAF7F2] whitespace-nowrap shrink-0 cursor-pointer"
               >
                 Retry
               </button>
@@ -175,15 +177,15 @@ export function MessageComposer({
         {lastSentMessage && (
           <div
             role="status"
-            className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-lg flex items-start gap-2.5 text-xs text-emerald-900"
+            className="p-3.5 bg-[#EFF7F2] border border-[#2B7A5B]/25 rounded-2xl flex items-start gap-2.5 text-xs text-[#1E1B1A]"
           >
-            <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" aria-hidden="true" />
+            <CheckCircle2 className="w-4 h-4 text-[#2B7A5B] shrink-0 mt-0.5" aria-hidden="true" />
             <div className="min-w-0">
               <p className="font-semibold">
                 Message stored in Firestore ({lastSentMessage.senderBranchId} →{' '}
                 {lastSentMessage.recipientBranchId})
               </p>
-              <p className="mt-0.5 text-emerald-800 font-mono truncate">
+              <p className="mt-0.5 text-[#5C534E] font-mono truncate">
                 ID: {lastSentMessage.messageId} · Status: {lastSentMessage.deliveryStatus}
               </p>
             </div>
@@ -193,7 +195,7 @@ export function MessageComposer({
         <button
           type="submit"
           disabled={isSending || recipientOptions.length === 0 || content.trim().length === 0}
-          className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-blue-700 rounded-lg hover:bg-blue-800 disabled:opacity-60 transition-colors whitespace-nowrap cursor-pointer"
+          className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-[#1E1B1A] rounded-full hover:bg-[#352F2D] disabled:opacity-50 transition-colors whitespace-nowrap cursor-pointer shadow-[0_12px_24px_-12px_rgba(30,27,26,0.45)]"
         >
           <Send className="w-4 h-4" aria-hidden="true" />
           {isSending ? 'Sending to Firestore...' : 'Send Message'}

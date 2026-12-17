@@ -16,6 +16,18 @@ const firebaseConfig = {
 const firestoreDatabaseId =
   import.meta.env.VITE_FIREBASE_DATABASE_ID || firebaseAppletConfig.firestoreDatabaseId;
 
+function isPlaceholderValue(val: string | undefined): boolean {
+  if (!val) return true;
+  const trimmed = val.trim();
+  return trimmed.length === 0 || trimmed.startsWith('YOUR_') || trimmed.startsWith('MY_');
+}
+
+export const isFirebaseConfigured =
+  !isPlaceholderValue(firebaseConfig.apiKey) &&
+  !isPlaceholderValue(firebaseConfig.projectId) &&
+  !isPlaceholderValue(firebaseConfig.appId) &&
+  !isPlaceholderValue(firestoreDatabaseId);
+
 const app = initializeApp(firebaseConfig);
 
 export const db = getFirestore(app, firestoreDatabaseId);

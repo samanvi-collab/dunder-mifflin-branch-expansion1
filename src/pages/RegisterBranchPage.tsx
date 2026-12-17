@@ -18,10 +18,10 @@ export function RegisterBranchPage({
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+        <h1 className="font-editorial text-3xl sm:text-4xl font-semibold tracking-tight text-[#1E1B1A]">
           Register New Office Branch
         </h1>
-        <p className="mt-1 text-sm text-slate-600 max-w-2xl">
+        <p className="mt-1 text-sm text-[#5C534E] max-w-2xl">
           Add a new office branch to the shared Firestore registry. Every branch receives a
           collision-free deterministic ID via a Firestore transaction.
         </p>
@@ -36,50 +36,50 @@ export function RegisterBranchPage({
           />
         </div>
 
-        <aside className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-6 space-y-5">
+        <aside className="lg:col-span-5 na-glass-panel rounded-3xl p-6 space-y-5">
           <div>
-            <h2 className="text-base font-semibold text-slate-900">ID Generation Specification</h2>
-            <ul className="mt-3 space-y-2 text-xs text-slate-600 leading-relaxed">
+            <h2 className="text-base font-semibold text-[#1E1B1A]">ID Generation Specification</h2>
+            <ul className="mt-3 space-y-2 text-xs text-[#5C534E] leading-relaxed">
               <li>
                 • Prefix: First 3 uppercase alphabetic letters of the city (e.g.,{' '}
-                <span className="font-mono text-slate-900">MUM</span>,{' '}
-                <span className="font-mono text-slate-900">DEL</span>,{' '}
-                <span className="font-mono text-slate-900">HYD</span>).
+                <span className="font-mono text-[#9F6B74]">MUM</span>,{' '}
+                <span className="font-mono text-[#9F6B74]">DEL</span>,{' '}
+                <span className="font-mono text-[#9F6B74]">HYD</span>).
               </li>
               <li>
                 • Counter: Transactional two-digit sequence (<span className="font-mono">01</span>–
                 <span className="font-mono">99</span>) tracked per prefix in{' '}
-                <span className="font-mono text-slate-900">branchCounters</span>.
+                <span className="font-mono text-[#9F6B74]">branchCounters</span>.
               </li>
               <li>
-                • Initial Seeded IDs: <span className="font-mono text-slate-900">BLR-01</span>,{' '}
-                <span className="font-mono text-slate-900">MUM-01</span>, and{' '}
-                <span className="font-mono text-slate-900">DEL-01</span> are preserved.
+                • Initial Seeded IDs: <span className="font-mono text-[#9F6B74]">BLR-01</span>,{' '}
+                <span className="font-mono text-[#9F6B74]">MUM-01</span>, and{' '}
+                <span className="font-mono text-[#9F6B74]">DEL-01</span> are preserved.
               </li>
               <li>
                 • Registration State: Always persisted with{' '}
-                <span className="font-mono text-slate-900">status: &quot;active&quot;</span>.
+                <span className="font-mono text-[#2B7A5B]">status: &quot;active&quot;</span>.
               </li>
             </ul>
           </div>
 
-          <div className="pt-5 border-t border-slate-200">
-            <h3 className="text-xs font-semibold text-slate-900">
+          <div className="pt-5 border-t border-[#1E1B1A]/8">
+            <h3 className="text-xs font-semibold text-[#1E1B1A]">
               Currently Registered ({branches.length})
             </h3>
-            <ul className="mt-3 divide-y divide-slate-100">
+            <ul className="mt-3 divide-y divide-[#1E1B1A]/8">
               {branches.slice(0, 6).map((b) => (
                 <li key={b.branchId} className="py-2 flex items-center justify-between gap-3 text-xs">
                   <div className="min-w-0">
-                    <span className="font-mono font-semibold text-slate-900 tabular-nums">
+                    <span className="font-mono font-semibold text-[#9F6B74] tabular-nums">
                       {b.branchId}
                     </span>
-                    <span className="mx-1.5 text-slate-400" aria-hidden="true">
+                    <span className="mx-1.5 text-[#B8ADA5]" aria-hidden="true">
                       ·
                     </span>
-                    <span className="text-slate-700 truncate">{b.name}</span>
+                    <span className="text-[#1E1B1A] truncate">{b.name}</span>
                   </div>
-                  <span className="font-mono text-slate-500 tabular-nums shrink-0">
+                  <span className="font-mono text-[#6E655F] tabular-nums shrink-0">
                     {formatFirestoreTimestamp(b.createdAt)}
                   </span>
                 </li>

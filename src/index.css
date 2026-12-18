@@ -1,0 +1,248 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    color-scheme: light;
+    font-family: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    color: #1e1b1a;
+    background-color: #faf7f2;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-color: #faf7f2;
+    color: #1e1b1a;
+    min-height: 100vh;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: "Plus Jakarta Sans", "DM Sans", sans-serif;
+    text-wrap: balance;
+  }
+
+  .font-editorial {
+    font-family: "Cormorant Garamond", Georgia, serif;
+    text-wrap: balance;
+  }
+
+  .font-mono {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  select option {
+    background-color: #fffdf9;
+    color: #1e1b1a;
+  }
+}
+
+/* NavAura Inspired Warm Ivory, Blush, Champagne & Lavender Ambient Canvas */
+.na-shell-bg {
+  background-color: #faf7f2;
+  background-image:
+    radial-gradient(ellipse 68% 52% at 12% -6%, rgba(242, 208, 214, 0.52), transparent 62%),
+    radial-gradient(ellipse 58% 48% at 92% 4%, rgba(226, 216, 244, 0.48), transparent 58%),
+    radial-gradient(ellipse 62% 50% at 72% 96%, rgba(241, 224, 198, 0.46), transparent 60%),
+    linear-gradient(180deg, #fcf9f5 0%, #f8f3ec 55%, #faf6f0 100%);
+}
+
+/* Translucent Editorial Glass Panels */
+.na-glass-panel {
+  background: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.86) 0%,
+    rgba(252, 249, 245, 0.78) 100%
+  );
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(30, 27, 26, 0.08);
+  box-shadow:
+    0 18px 40px -26px rgba(72, 48, 42, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.na-glass-subpanel {
+  background: linear-gradient(
+    160deg,
+    rgba(255, 253, 250, 0.82) 0%,
+    rgba(247, 241, 234, 0.72) 100%
+  );
+  border: 1px solid rgba(30, 27, 26, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.na-hero-surface {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 253, 250, 0.88) 0%,
+    rgba(251, 241, 241, 0.78) 48%,
+    rgba(244, 238, 248, 0.76) 100%
+  );
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(159, 107, 116, 0.16);
+  box-shadow:
+    0 28px 56px -34px rgba(102, 64, 68, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+}
+
+.na-sidebar-light {
+  background: linear-gradient(
+    180deg,
+    rgba(252, 249, 244, 0.92) 0%,
+    rgba(249, 243, 237, 0.9) 55%,
+    rgba(247, 239, 240, 0.92) 100%
+  );
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-right: 1px solid rgba(30, 27, 26, 0.08);
+}
+
+.na-header-glass {
+  background: rgba(252, 249, 244, 0.78);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-bottom: 1px solid rgba(30, 27, 26, 0.07);
+}
+
+/* Smooth Editorial Card Hover */
+.na-card-hover {
+  transition:
+    transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.na-card-hover:hover {
+  transform: translateY(-2px);
+  border-color: rgba(159, 107, 116, 0.24);
+  box-shadow:
+    0 22px 44px -26px rgba(96, 62, 66, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+/* Subtle Progress & Distribution Tracks */
+.na-bar-track {
+  background: rgba(30, 27, 26, 0.06);
+  border: 1px solid rgba(30, 27, 26, 0.06);
+}
+
+.na-bar-fill-rose {
+  background: linear-gradient(90deg, #c89197 0%, #9f6b74 55%, #8a6a9e 100%);
+}
+
+/* Refined Light Inputs */
+.na-input {
+  background-color: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(30, 27, 26, 0.13);
+  color: #1e1b1a;
+  transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+
+.na-input::placeholder {
+  color: #8c827b;
+}
+
+.na-input:focus {
+  outline: none;
+  background-color: #ffffff;
+  border-color: rgba(159, 107, 116, 0.6);
+  box-shadow: 0 0 0 3px rgba(159, 107, 116, 0.14);
+}
+
+/* Subtle Orbital & Floating Animations */
+@keyframes naOrbitSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes naOrbitSpinReverse {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes naFloatSlow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes naLivePulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.55;
+    transform: scale(1.18);
+  }
+}
+
+.na-orbit-cw {
+  animation: naOrbitSpin 48s linear infinite;
+  transform-origin: center;
+}
+
+.na-orbit-ccw {
+  animation: naOrbitSpinReverse 64s linear infinite;
+  transform-origin: center;
+}
+
+.na-float-slow {
+  animation: naFloatSlow 6s ease-in-out infinite;
+}
+
+.na-live-dot {
+  animation: naLivePulse 2.4s ease-in-out infinite;
+}
+
+/* Warm Minimal Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(240, 234, 224, 0.55);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(159, 107, 116, 0.35);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(159, 107, 116, 0.58);
+}
+
+/* Reduced Motion Compliance */
+@media (prefers-reduced-motion: reduce) {
+  .na-card-hover {
+    transition: border-color 150ms ease, box-shadow 150ms ease;
+  }
+  .na-card-hover:hover {
+    transform: none;
+  }
+  .na-orbit-cw,
+  .na-orbit-ccw,
+  .na-float-slow,
+  .na-live-dot {
+    animation: none;
+  }
+}

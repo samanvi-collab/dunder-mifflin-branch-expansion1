@@ -1,0 +1,2066 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Security Primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBoundedQuery(maxLimit) {
+      return request.query.limit is int
+        && request.query.limit > 0
+        && request.query.limit <= maxLimit;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidBranchId(branchId) {
+      return branchId is string
+        && branchId.size() == 6
+        && branchId.matches('^[A-Z]{3}-[0-9]{2}$');
+    }
+
+    function isValidPrefix(prefix) {
+      return prefix is string
+        && prefix.size() == 3
+        && prefix.matches('^[A-Z]{3}$');
+    }
+
+    function isValidUid(uid) {
+      return uid is string && uid.size() >= 1 && uid.size() <= 128;
+    }
+
+    function isNullableString(val, minLen, maxLen) {
+      return val == null || (val is string && val.size() >= minLen && val.size() <= maxLen);
+    }
+
+    function isNullableNumber(val, minVal, maxVal) {
+      return val == null || ((val is int || val is float) && val >= minVal && val <= maxVal);
+    }
+
+    function isNullableTimestampMs(val) {
+      return val == null || (val is int && val > 0);
+    }
+
+    function branchExists(branchId) {
+      return isValidBranchId(branchId)
+        && exists(/databases/$(database)/documents/branches/$(branchId));
+    }
+
+    // =========================================================================
+    // CHECKPOINT 1 VALIDATION HELPERS (Preserved)
+    // =========================================================================
+
+    function isValidBranch(data, branchId) {
+      return data.keys().hasAll([
+          'branchId',
+          'name',
+          'city',
+          'status',
+          'createdAt',
+          'lastSeen',
+          'createdBy'
+        ])
+        && data.keys().hasOnly([
+          'branchId',
+          'name',
+          'city',
+          'status',
+          'createdAt',
+          'lastSeen',
+          'createdBy'
+        ])
+        && isValidBranchId(data.branchId)
+        && data.branchId == branchId
+        && data.name is string
+        && data.name.size() >= 2
+        && data.name.size() <= 80
+        && data.city is string
+        && data.city.size() >= 3
+        && data.city.size() <= 60
+        && data.status is string
+        && data.status == 'active'
+        && data.createdAt is timestamp
+        && data.lastSeen is timestamp
+        && isValidUid(data.createdBy);
+    }
+
+    function isValidBranchCounter(data, prefix) {
+      return data.keys().hasAll(['prefix', 'lastNumber', 'updatedAt', 'updatedBy'])
+        && data.keys().hasOnly(['prefix', 'lastNumber', 'updatedAt', 'updatedBy'])
+        && isValidPrefix(data.prefix)
+        && data.prefix == prefix
+        && data.lastNumber is int
+        && data.lastNumber >= 1
+        && data.lastNumber <= 99
+        && data.updatedAt is timestamp
+        && isValidUid(data.updatedBy);
+    }
+
+    function isValidSeedSentinel(data) {
+      return data.keys().hasAll(['seeded', 'seededAt', 'seededBy'])
+        && data.keys().hasOnly(['seeded', 'seededAt', 'seededBy'])
+        && data.seeded is bool
+        && data.seeded == true
+        && data.seededAt is timestamp
+        && isValidUid(data.seededBy);
+    }
+
+    function isValidMessage(data, messageId) {
+      return data.keys().hasAll([
+          'messageId',
+          'senderBranchId',
+          'recipientBranchId',
+          'content',
+          'timestamp',
+          'deliveryStatus',
+          'createdBy'
+        ])
+        && data.keys().hasOnly([
+          'messageId',
+          'senderBranchId',
+          'recipientBranchId',
+          'content',
+          'timestamp',
+          'deliveryStatus',
+          'createdBy'
+        ])
+        && isValidId(data.messageId)
+        && data.messageId == messageId
+        && isValidBranchId(data.senderBranchId)
+        && isValidBranchId(data.recipientBranchId)
+        && data.senderBranchId != data.recipientBranchId
+        && data.content is string
+        && data.content.size() >= 1
+        && data.content.size() <= 2000
+        && data.timestamp is timestamp
+        && data.deliveryStatus is string
+        && data.deliveryStatus in ['sent', 'delivered', 'read']
+        && isValidUid(data.createdBy);
+    }
+
+    // =========================================================================
+    // CHECKPOINT 3 VALIDATION HELPERS (Paper Supply Chain)
+    // =========================================================================
+
+    function isValidPaperThresholds(data, settingId) {
+      return data.keys().hasAll([
+          'settingId',
+          'lowStockSheets',
+          'mediumStockSheets',
+          'maxCapacitySheets',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'settingId',
+          'lowStockSheets',
+          'mediumStockSheets',
+          'maxCapacitySheets',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.settingId == settingId
+        && settingId == 'thresholds'
+        && data.lowStockSheets is int
+        && data.mediumStockSheets is int
+        && data.maxCapacitySheets is int
+        && data.lowStockSheets >= 50
+        && data.lowStockSheets < data.mediumStockSheets
+        && data.mediumStockSheets < data.maxCapacitySheets
+        && data.maxCapacitySheets <= 50000
+        && data.updatedAt is timestamp
+        && isValidUid(data.updatedBy);
+    }
+
+    function isValidPaperInventory(data, branchId) {
+      return data.keys().hasAll([
+          'branchId',
+          'branchName',
+          'city',
+          'currentSheets',
+          'maxCapacitySheets',
+          'lowThresholdSheets',
+          'mediumThresholdSheets',
+          'stockStatus',
+          'deviceId',
+          'dataOrigin',
+          'isHardwareVerified',
+          'lastUpdatedMs',
+          'sensorDistanceCm',
+          'trayId',
+          'createdAt',
+          'updatedAt',
+          'createdBy',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'branchId',
+          'branchName',
+          'city',
+          'currentSheets',
+          'maxCapacitySheets',
+          'lowThresholdSheets',
+          'mediumThresholdSheets',
+          'stockStatus',
+          'deviceId',
+          'dataOrigin',
+          'isHardwareVerified',
+          'lastUpdatedMs',
+          'sensorDistanceCm',
+          'trayId',
+          'createdAt',
+          'updatedAt',
+          'createdBy',
+          'updatedBy'
+        ])
+        && isValidBranchId(data.branchId)
+        && data.branchId == branchId
+        && data.branchName is string
+        && data.branchName.size() >= 2
+        && data.branchName.size() <= 80
+        && data.city is string
+        && data.city.size() >= 2
+        && data.city.size() <= 60
+        && data.currentSheets is int
+        && data.currentSheets >= 0
+        && data.currentSheets <= 50000
+        && data.maxCapacitySheets is int
+        && data.maxCapacitySheets >= 500
+        && data.maxCapacitySheets <= 50000
+        && data.lowThresholdSheets is int
+        && data.lowThresholdSheets >= 50
+        && data.mediumThresholdSheets is int
+        && data.mediumThresholdSheets > data.lowThresholdSheets
+        && data.stockStatus is string
+        && data.stockStatus in ['HIGH', 'MEDIUM', 'LOW']
+        && isNullableString(data.deviceId, 2, 80)
+        && data.dataOrigin is string
+        && data.dataOrigin in ['esp32_mqtt', 'node_red', 'thingsboard', 'simulation']
+        && data.isHardwareVerified is bool
+        && data.isHardwareVerified == (data.dataOrigin != 'simulation')
+        && data.lastUpdatedMs is int
+        && data.lastUpdatedMs > 0
+        && isNullableNumber(data.sensorDistanceCm, 0, 400)
+        && data.trayId is string
+        && data.trayId.size() >= 2
+        && data.trayId.size() <= 48
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && isValidUid(data.createdBy)
+        && isValidUid(data.updatedBy);
+    }
+
+    function isValidPaperReading(data, readingId) {
+      return data.keys().hasAll([
+          'readingId',
+          'branchId',
+          'deviceId',
+          'sheetsRemaining',
+          'percentage',
+          'distanceCm',
+          'stockStatus',
+          'origin',
+          'isHardwareVerified',
+          'protocol',
+          'timestampMs',
+          'note',
+          'createdAt',
+          'createdBy'
+        ])
+        && data.keys().hasOnly([
+          'readingId',
+          'branchId',
+          'deviceId',
+          'sheetsRemaining',
+          'percentage',
+          'distanceCm',
+          'stockStatus',
+          'origin',
+          'isHardwareVerified',
+          'protocol',
+          'timestampMs',
+          'note',
+          'createdAt',
+          'createdBy'
+        ])
+        && isValidId(data.readingId)
+        && data.readingId == readingId
+        && isValidBranchId(data.branchId)
+        && data.deviceId is string
+        && data.deviceId.size() >= 2
+        && data.deviceId.size() <= 80
+        && data.sheetsRemaining is int
+        && data.sheetsRemaining >= 0
+        && data.sheetsRemaining <= 50000
+        && data.percentage is int
+        && data.percentage >= 0
+        && data.percentage <= 100
+        && isNullableNumber(data.distanceCm, 0, 400)
+        && data.stockStatus is string
+        && data.stockStatus in ['HIGH', 'MEDIUM', 'LOW']
+        && data.origin is string
+        && data.origin in ['esp32_mqtt', 'node_red', 'thingsboard', 'simulation']
+        && data.isHardwareVerified is bool
+        && data.isHardwareVerified == (data.origin != 'simulation')
+        && data.protocol is string
+        && data.protocol in ['mqtt_bridge', 'node_red_http', 'thingsboard_telemetry', 'ui_simulator']
+        && data.timestampMs is int
+        && data.timestampMs > 0
+        && isNullableString(data.note, 0, 240)
+        && data.createdAt is timestamp
+        && isValidUid(data.createdBy);
+    }
+
+    function isValidPaperDevice(data, deviceId) {
+      return data.keys().hasAll([
+          'deviceId',
+          'branchId',
+          'label',
+          'protocol',
+          'origin',
+          'isHardwareVerified',
+          'connectionStatus',
+          'lastHeartbeatAtMs',
+          'latestSheetsRemaining',
+          'latestDistanceCm',
+          'mqttTopic',
+          'firmwareVersion',
+          'createdAt',
+          'updatedAt',
+          'createdBy',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'deviceId',
+          'branchId',
+          'label',
+          'protocol',
+          'origin',
+          'isHardwareVerified',
+          'connectionStatus',
+          'lastHeartbeatAtMs',
+          'latestSheetsRemaining',
+          'latestDistanceCm',
+          'mqttTopic',
+          'firmwareVersion',
+          'createdAt',
+          'updatedAt',
+          'createdBy',
+          'updatedBy'
+        ])
+        && isValidId(data.deviceId)
+        && data.deviceId == deviceId
+        && isValidBranchId(data.branchId)
+        && data.label is string
+        && data.label.size() >= 2
+        && data.label.size() <= 120
+        && data.protocol is string
+        && data.protocol in ['mqtt_bridge', 'node_red_http', 'thingsboard_telemetry', 'ui_simulator']
+        && data.origin is string
+        && data.origin in ['esp32_mqtt', 'node_red', 'thingsboard', 'simulation']
+        && data.isHardwareVerified is bool
+        && data.isHardwareVerified == (data.origin != 'simulation')
+        && data.connectionStatus is string
+        && data.connectionStatus in ['Connected', 'Stale', 'Disconnected', 'Simulated']
+        && isNullableTimestampMs(data.lastHeartbeatAtMs)
+        && (data.latestSheetsRemaining == null || (data.latestSheetsRemaining is int && data.latestSheetsRemaining >= 0 && data.latestSheetsRemaining <= 50000))
+        && isNullableNumber(data.latestDistanceCm, 0, 400)
+        && isNullableString(data.mqttTopic, 0, 160)
+        && isNullableString(data.firmwareVersion, 0, 64)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && isValidUid(data.createdBy)
+        && isValidUid(data.updatedBy);
+    }
+
+    function isValidPaperAlert(data, alertId) {
+      return data.keys().hasAll([
+          'alertId',
+          'branchId',
+          'branchName',
+          'deviceId',
+          'currentSheets',
+          'thresholdSheets',
+          'stockStatus',
+          'severity',
+          'origin',
+          'isHardwareAlert',
+          'activeCondition',
+          'acknowledged',
+          'acknowledgedAtMs',
+          'timestampMs',
+          'lastTriggeredAtMs',
+          'resolvedAtMs',
+          'suppressedDuplicates',
+          'createdAt',
+          'updatedAt',
+          'createdBy',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'alertId',
+          'branchId',
+          'branchName',
+          'deviceId',
+          'currentSheets',
+          'thresholdSheets',
+          'stockStatus',
+          'severity',
+          'origin',
+          'isHardwareAlert',
+          'activeCondition',
+          'acknowledged',
+          'acknowledgedAtMs',
+          'timestampMs',
+          'lastTriggeredAtMs',
+          'resolvedAtMs',
+          'suppressedDuplicates',
+          'createdAt',
+          'updatedAt',
+          'createdBy',
+          'updatedBy'
+        ])
+        && isValidId(data.alertId)
+        && data.alertId == alertId
+        && isValidBranchId(data.branchId)
+        && data.branchName is string
+        && data.branchName.size() >= 2
+        && data.branchName.size() <= 80
+        && data.deviceId is string
+        && data.deviceId.size() >= 2
+        && data.deviceId.size() <= 80
+        && data.currentSheets is int
+        && data.currentSheets >= 0
+        && data.currentSheets <= 50000
+        && data.thresholdSheets is int
+        && data.thresholdSheets >= 50
+        && data.stockStatus is string
+        && data.stockStatus in ['HIGH', 'MEDIUM', 'LOW']
+        && data.severity is string
+        && data.severity in ['warning', 'critical']
+        && data.origin is string
+        && data.origin in ['esp32_mqtt', 'node_red', 'thingsboard', 'simulation']
+        && data.isHardwareAlert is bool
+        && data.isHardwareAlert == (data.origin != 'simulation')
+        && data.activeCondition is bool
+        && data.acknowledged is bool
+        && isNullableTimestampMs(data.acknowledgedAtMs)
+        && data.timestampMs is int
+        && data.timestampMs > 0
+        && data.lastTriggeredAtMs is int
+        && data.lastTriggeredAtMs > 0
+        && isNullableTimestampMs(data.resolvedAtMs)
+        && data.suppressedDuplicates is int
+        && data.suppressedDuplicates >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && isValidUid(data.createdBy)
+        && isValidUid(data.updatedBy);
+    }
+
+    // =========================================================================
+    // CHECKPOINT 2 VALIDATION HELPERS (Smart Office Monitoring & Resources)
+    // =========================================================================
+
+    function isValidMonitoringThresholds(data, settingId) {
+      return data.keys().hasAll([
+          'settingId',
+          'temperature',
+          'humidity',
+          'occupancy',
+          'electricity',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'settingId',
+          'temperature',
+          'humidity',
+          'occupancy',
+          'electricity',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.settingId == settingId
+        && settingId == 'thresholds'
+        && (data.temperature is int || data.temperature is float)
+        && data.temperature > -20
+        && data.temperature <= 85
+        && (data.humidity is int || data.humidity is float)
+        && data.humidity > 0
+        && data.humidity <= 100
+        && data.occupancy is int
+        && data.occupancy > 0
+        && data.occupancy <= 500
+        && (data.electricity is int || data.electricity is float)
+        && data.electricity > 0
+        && data.electricity <= 5000
+        && data.updatedAt is timestamp
+        && isValidUid(data.updatedBy);
+    }
+
+    function isValidMonitoringReading(data, readingId) {
+      return data.keys().hasAll([
+          'readingId',
+          'branchId',
+          'sensorType',
+          'value',
+          'unit',
+          'timestampMs',
+          'dataSource',
+          'deviceId',
+          'createdAt',
+          'createdBy'
+        ])
+        && data.keys().hasOnly([
+          'readingId',
+          'branchId',
+          'sensorType',
+          'value',
+          'unit',
+          'timestampMs',
+          'dataSource',
+          'deviceId',
+          'createdAt',
+          'createdBy'
+        ])
+        && isValidId(data.readingId)
+        && data.readingId == readingId
+        && isValidBranchId(data.branchId)
+        && data.sensorType is string
+        && data.sensorType in ['temperature', 'humidity', 'occupancy', 'electricity']
+        && (data.value is int || data.value is float)
+        && data.value >= -20
+        && data.value <= 5000
+        && data.unit is string
+        && data.unit in ['°C', '%', 'people', 'kWh']
+        && data.timestampMs is int
+        && data.timestampMs > 0
+        && data.dataSource is string
+        && data.dataSource in ['simulation', 'actual_sensor']
+        && isNullableString(data.deviceId, 2, 80)
+        && data.createdAt is timestamp
+        && isValidUid(data.createdBy);
+    }
+
+    function isValidMonitoringAlert(data, alertId) {
+      return data.keys().hasAll([
+          'alertId',
+          'alertType',
+          'sensorType',
+          'branchId',
+          'severity',
+          'readingValue',
+          'unit',
+          'thresholdValue',
+          'timestampMs',
+          'lastTriggeredAtMs',
+          'acknowledged',
+          'acknowledgedAtMs',
+          'activeCondition',
+          'resolvedAtMs',
+          'suppressedDuplicates',
+          'dataSource',
+          'createdAt',
+          'updatedAt',
+          'createdBy',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'alertId',
+          'alertType',
+          'sensorType',
+          'branchId',
+          'severity',
+          'readingValue',
+          'unit',
+          'thresholdValue',
+          'timestampMs',
+          'lastTriggeredAtMs',
+          'acknowledged',
+          'acknowledgedAtMs',
+          'activeCondition',
+          'resolvedAtMs',
+          'suppressedDuplicates',
+          'dataSource',
+          'createdAt',
+          'updatedAt',
+          'createdBy',
+          'updatedBy'
+        ])
+        && isValidId(data.alertId)
+        && data.alertId == alertId
+        && data.alertType is string
+        && data.alertType.size() >= 3
+        && data.alertType.size() <= 80
+        && data.sensorType is string
+        && data.sensorType in ['temperature', 'humidity', 'occupancy', 'electricity']
+        && isValidBranchId(data.branchId)
+        && data.severity is string
+        && data.severity in ['warning', 'critical']
+        && (data.readingValue is int || data.readingValue is float)
+        && data.unit is string
+        && data.unit in ['°C', '%', 'people', 'kWh']
+        && (data.thresholdValue is int || data.thresholdValue is float)
+        && data.timestampMs is int
+        && data.timestampMs > 0
+        && data.lastTriggeredAtMs is int
+        && data.lastTriggeredAtMs > 0
+        && data.acknowledged is bool
+        && isNullableTimestampMs(data.acknowledgedAtMs)
+        && data.activeCondition is bool
+        && isNullableTimestampMs(data.resolvedAtMs)
+        && data.suppressedDuplicates is int
+        && data.suppressedDuplicates >= 0
+        && data.dataSource is string
+        && data.dataSource in ['simulation', 'actual_sensor']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && isValidUid(data.createdBy)
+        && isValidUid(data.updatedBy);
+    }
+
+    function isValidOfficeResource(data, resourceId) {
+      return data.keys().hasAll([
+          'resourceId',
+          'name',
+          'category',
+          'branchId',
+          'totalQuantity',
+          'allocatedQuantity',
+          'availableQuantity',
+          'minimumThreshold',
+          'lastUpdatedMs',
+          'createdAt',
+          'updatedAt',
+          'createdBy',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'resourceId',
+          'name',
+          'category',
+          'branchId',
+          'totalQuantity',
+          'allocatedQuantity',
+          'availableQuantity',
+          'minimumThreshold',
+          'lastUpdatedMs',
+          'createdAt',
+          'updatedAt',
+          'createdBy',
+          'updatedBy'
+        ])
+        && isValidId(data.resourceId)
+        && data.resourceId == resourceId
+        && data.name is string
+        && data.name.size() >= 2
+        && data.name.size() <= 80
+        && data.category is string
+        && data.category in [
+          'Office equipment',
+          'Computers and electronics',
+          'Furniture',
+          'Stationery',
+          'Electrical supplies',
+          'Other office supplies'
+        ]
+        && isValidBranchId(data.branchId)
+        && data.totalQuantity is int
+        && data.totalQuantity >= 0
+        && data.allocatedQuantity is int
+        && data.allocatedQuantity >= 0
+        && data.allocatedQuantity <= data.totalQuantity
+        && data.availableQuantity is int
+        && data.availableQuantity == (data.totalQuantity - data.allocatedQuantity)
+        && data.minimumThreshold is int
+        && data.minimumThreshold >= 0
+        && data.lastUpdatedMs is int
+        && data.lastUpdatedMs > 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && isValidUid(data.createdBy)
+        && isValidUid(data.updatedBy);
+    }
+
+    function isValidResourceRequest(data, requestId) {
+      return data.keys().hasAll([
+          'requestId',
+          'sourceBranchId',
+          'destinationBranchId',
+          'resourceId',
+          'resourceName',
+          'category',
+          'requestedQuantity',
+          'reason',
+          'createdAtMs',
+          'updatedAtMs',
+          'status',
+          'reviewNote',
+          'createdAt',
+          'updatedAt',
+          'createdBy',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'requestId',
+          'sourceBranchId',
+          'destinationBranchId',
+          'resourceId',
+          'resourceName',
+          'category',
+          'requestedQuantity',
+          'reason',
+          'createdAtMs',
+          'updatedAtMs',
+          'status',
+          'reviewNote',
+          'createdAt',
+          'updatedAt',
+          'createdBy',
+          'updatedBy'
+        ])
+        && isValidId(data.requestId)
+        && data.requestId == requestId
+        && isValidBranchId(data.sourceBranchId)
+        && isValidBranchId(data.destinationBranchId)
+        && data.sourceBranchId != data.destinationBranchId
+        && isValidId(data.resourceId)
+        && data.resourceName is string
+        && data.resourceName.size() >= 2
+        && data.resourceName.size() <= 80
+        && data.category is string
+        && data.category in [
+          'Office equipment',
+          'Computers and electronics',
+          'Furniture',
+          'Stationery',
+          'Electrical supplies',
+          'Other office supplies'
+        ]
+        && data.requestedQuantity is int
+        && data.requestedQuantity > 0
+        && data.reason is string
+        && data.reason.size() >= 3
+        && data.reason.size() <= 240
+        && data.createdAtMs is int
+        && data.createdAtMs > 0
+        && data.updatedAtMs is int
+        && data.updatedAtMs > 0
+        && data.status is string
+        && data.status in ['Pending', 'Approved', 'Rejected', 'Completed']
+        && isNullableString(data.reviewNote, 0, 240)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && isValidUid(data.createdBy)
+        && isValidUid(data.updatedBy);
+    }
+
+    function isValidResourceTransaction(data, transactionId) {
+      return data.keys().hasAll([
+          'transactionId',
+          'resourceId',
+          'resourceName',
+          'sourceBranchId',
+          'destinationBranchId',
+          'quantityTransferred',
+          'transactionType',
+          'timestampMs',
+          'requestRef',
+          'createdAt',
+          'createdBy'
+        ])
+        && data.keys().hasOnly([
+          'transactionId',
+          'resourceId',
+          'resourceName',
+          'sourceBranchId',
+          'destinationBranchId',
+          'quantityTransferred',
+          'transactionType',
+          'timestampMs',
+          'requestRef',
+          'createdAt',
+          'createdBy'
+        ])
+        && isValidId(data.transactionId)
+        && data.transactionId == transactionId
+        && isValidId(data.resourceId)
+        && data.resourceName is string
+        && data.resourceName.size() >= 2
+        && data.resourceName.size() <= 80
+        && isValidBranchId(data.sourceBranchId)
+        && isValidBranchId(data.destinationBranchId)
+        && data.quantityTransferred is int
+        && data.quantityTransferred >= 0
+        && data.transactionType is string
+        && data.transactionType in ['Inter-Branch Transfer', 'Stock Added', 'Stock Adjusted']
+        && data.timestampMs is int
+        && data.timestampMs > 0
+        && isNullableString(data.requestRef, 1, 128)
+        && data.createdAt is timestamp
+        && isValidUid(data.createdBy);
+    }
+
+    function isValidLowStockAlert(data, alertId) {
+      return data.keys().hasAll([
+          'alertId',
+          'resourceId',
+          'resourceName',
+          'branchId',
+          'availableQuantity',
+          'minimumThreshold',
+          'severity',
+          'timestampMs',
+          'acknowledged',
+          'acknowledgedAtMs',
+          'activeCondition',
+          'resolvedAtMs',
+          'createdAt',
+          'updatedAt',
+          'createdBy',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'alertId',
+          'resourceId',
+          'resourceName',
+          'branchId',
+          'availableQuantity',
+          'minimumThreshold',
+          'severity',
+          'timestampMs',
+          'acknowledged',
+          'acknowledgedAtMs',
+          'activeCondition',
+          'resolvedAtMs',
+          'createdAt',
+          'updatedAt',
+          'createdBy',
+          'updatedBy'
+        ])
+        && isValidId(data.alertId)
+        && data.alertId == alertId
+        && isValidId(data.resourceId)
+        && data.resourceName is string
+        && data.resourceName.size() >= 2
+        && data.resourceName.size() <= 80
+        && isValidBranchId(data.branchId)
+        && data.availableQuantity is int
+        && data.availableQuantity >= 0
+        && data.minimumThreshold is int
+        && data.minimumThreshold >= 0
+        && data.severity is string
+        && data.severity in ['warning', 'critical']
+        && data.timestampMs is int
+        && data.timestampMs > 0
+        && data.acknowledged is bool
+        && isNullableTimestampMs(data.acknowledgedAtMs)
+        && data.activeCondition is bool
+        && isNullableTimestampMs(data.resolvedAtMs)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && isValidUid(data.createdBy)
+        && isValidUid(data.updatedBy);
+    }
+
+    // =========================================================================
+    // CHECKPOINT 4 VALIDATION HELPERS (Network Resilience & Cloud Migration)
+    // =========================================================================
+
+    function isValidNetworkThresholds(data, settingId) {
+      return data.keys().hasAll([
+          'settingId',
+          'latencyWarningMs',
+          'latencyCriticalMs',
+          'packetLossWarningPct',
+          'packetLossCriticalPct',
+          'jitterWarningMs',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'settingId',
+          'latencyWarningMs',
+          'latencyCriticalMs',
+          'packetLossWarningPct',
+          'packetLossCriticalPct',
+          'jitterWarningMs',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.settingId == settingId
+        && settingId == 'thresholds'
+        && data.latencyWarningMs is int
+        && data.latencyCriticalMs is int
+        && data.latencyWarningMs >= 20
+        && data.latencyWarningMs < data.latencyCriticalMs
+        && data.latencyCriticalMs <= 10000
+        && (data.packetLossWarningPct is int || data.packetLossWarningPct is float)
+        && (data.packetLossCriticalPct is int || data.packetLossCriticalPct is float)
+        && data.packetLossWarningPct >= 0
+        && data.packetLossWarningPct < data.packetLossCriticalPct
+        && data.packetLossCriticalPct <= 100
+        && data.jitterWarningMs is int
+        && data.jitterWarningMs >= 5
+        && data.jitterWarningMs <= 2000
+        && data.updatedAt is timestamp
+        && isValidUid(data.updatedBy);
+    }
+
+    function isValidNetworkSnapshot(data, branchId) {
+      return data.keys().hasAll([
+          'branchId',
+          'branchName',
+          'city',
+          'healthStatus',
+          'latencyMs',
+          'jitterMs',
+          'packetLossPct',
+          'throughputKbps',
+          'origin',
+          'isRealMeasurement',
+          'resilienceMode',
+          'lastCheckedAtMs',
+          'probeRegion',
+          'createdAt',
+          'updatedAt',
+          'createdBy',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'branchId',
+          'branchName',
+          'city',
+          'healthStatus',
+          'latencyMs',
+          'jitterMs',
+          'packetLossPct',
+          'throughputKbps',
+          'origin',
+          'isRealMeasurement',
+          'resilienceMode',
+          'lastCheckedAtMs',
+          'probeRegion',
+          'createdAt',
+          'updatedAt',
+          'createdBy',
+          'updatedBy'
+        ])
+        && isValidBranchId(data.branchId)
+        && data.branchId == branchId
+        && data.branchName is string
+        && data.branchName.size() >= 2
+        && data.branchName.size() <= 80
+        && data.city is string
+        && data.city.size() >= 2
+        && data.city.size() <= 60
+        && data.healthStatus is string
+        && data.healthStatus in ['HEALTHY', 'DEGRADED', 'CONGESTED', 'OFFLINE']
+        && data.latencyMs is int
+        && data.latencyMs >= 0
+        && data.latencyMs <= 60000
+        && data.jitterMs is int
+        && data.jitterMs >= 0
+        && data.jitterMs <= 10000
+        && (data.packetLossPct is int || data.packetLossPct is float)
+        && data.packetLossPct >= 0
+        && data.packetLossPct <= 100
+        && data.throughputKbps is int
+        && data.throughputKbps >= 0
+        && data.origin is string
+        && data.origin in ['vercel_edge_probe', 'browser_probe', 'firestore_listener', 'simulation']
+        && data.isRealMeasurement is bool
+        && data.isRealMeasurement == (data.origin != 'simulation')
+        && data.resilienceMode is string
+        && data.resilienceMode in ['NORMAL', 'DEGRADED_THROTTLE', 'CACHE_FIRST_QUEUE', 'ISOLATED_OFFLINE']
+        && data.lastCheckedAtMs is int
+        && data.lastCheckedAtMs > 0
+        && isNullableString(data.probeRegion, 0, 80)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && isValidUid(data.createdBy)
+        && isValidUid(data.updatedBy);
+    }
+
+    function isValidNetworkSample(data, sampleId) {
+      return data.keys().hasAll([
+          'sampleId',
+          'branchId',
+          'latencyMs',
+          'jitterMs',
+          'packetLossPct',
+          'throughputKbps',
+          'origin',
+          'isRealMeasurement',
+          'healthStatus',
+          'timestampMs',
+          'note',
+          'createdAt',
+          'createdBy'
+        ])
+        && data.keys().hasOnly([
+          'sampleId',
+          'branchId',
+          'latencyMs',
+          'jitterMs',
+          'packetLossPct',
+          'throughputKbps',
+          'origin',
+          'isRealMeasurement',
+          'healthStatus',
+          'timestampMs',
+          'note',
+          'createdAt',
+          'createdBy'
+        ])
+        && isValidId(data.sampleId)
+        && data.sampleId == sampleId
+        && isValidBranchId(data.branchId)
+        && data.latencyMs is int
+        && data.latencyMs >= 0
+        && data.latencyMs <= 60000
+        && data.jitterMs is int
+        && data.jitterMs >= 0
+        && data.jitterMs <= 10000
+        && (data.packetLossPct is int || data.packetLossPct is float)
+        && data.packetLossPct >= 0
+        && data.packetLossPct <= 100
+        && data.throughputKbps is int
+        && data.throughputKbps >= 0
+        && data.origin is string
+        && data.origin in ['vercel_edge_probe', 'browser_probe', 'firestore_listener', 'simulation']
+        && data.isRealMeasurement is bool
+        && data.isRealMeasurement == (data.origin != 'simulation')
+        && data.healthStatus is string
+        && data.healthStatus in ['HEALTHY', 'DEGRADED', 'CONGESTED', 'OFFLINE']
+        && data.timestampMs is int
+        && data.timestampMs > 0
+        && isNullableString(data.note, 0, 240)
+        && data.createdAt is timestamp
+        && isValidUid(data.createdBy);
+    }
+
+    function isValidNetworkAlert(data, alertId) {
+      return data.keys().hasAll([
+          'alertId',
+          'branchId',
+          'branchName',
+          'metricType',
+          'observedValue',
+          'thresholdValue',
+          'unit',
+          'severity',
+          'origin',
+          'isRealMeasurement',
+          'activeCondition',
+          'acknowledged',
+          'acknowledgedAtMs',
+          'timestampMs',
+          'lastTriggeredAtMs',
+          'resolvedAtMs',
+          'suppressedDuplicates',
+          'createdAt',
+          'updatedAt',
+          'createdBy',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'alertId',
+          'branchId',
+          'branchName',
+          'metricType',
+          'observedValue',
+          'thresholdValue',
+          'unit',
+          'severity',
+          'origin',
+          'isRealMeasurement',
+          'activeCondition',
+          'acknowledged',
+          'acknowledgedAtMs',
+          'timestampMs',
+          'lastTriggeredAtMs',
+          'resolvedAtMs',
+          'suppressedDuplicates',
+          'createdAt',
+          'updatedAt',
+          'createdBy',
+          'updatedBy'
+        ])
+        && isValidId(data.alertId)
+        && data.alertId == alertId
+        && isValidBranchId(data.branchId)
+        && data.branchName is string
+        && data.branchName.size() >= 2
+        && data.branchName.size() <= 80
+        && data.metricType is string
+        && data.metricType in ['latency', 'packet_loss', 'outage']
+        && (data.observedValue is int || data.observedValue is float)
+        && (data.thresholdValue is int || data.thresholdValue is float)
+        && data.unit is string
+        && data.unit in ['ms', '%']
+        && data.severity is string
+        && data.severity in ['warning', 'critical']
+        && data.origin is string
+        && data.origin in ['vercel_edge_probe', 'browser_probe', 'firestore_listener', 'simulation']
+        && data.isRealMeasurement is bool
+        && data.isRealMeasurement == (data.origin != 'simulation')
+        && data.activeCondition is bool
+        && data.acknowledged is bool
+        && isNullableTimestampMs(data.acknowledgedAtMs)
+        && data.timestampMs is int
+        && data.timestampMs > 0
+        && data.lastTriggeredAtMs is int
+        && data.lastTriggeredAtMs > 0
+        && isNullableTimestampMs(data.resolvedAtMs)
+        && data.suppressedDuplicates is int
+        && data.suppressedDuplicates >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && isValidUid(data.createdBy)
+        && isValidUid(data.updatedBy);
+    }
+
+    function isValidResilienceLog(data, eventId) {
+      return data.keys().hasAll([
+          'eventId',
+          'branchId',
+          'previousStatus',
+          'nextStatus',
+          'resilienceMode',
+          'message',
+          'isRealMeasurement',
+          'timestampMs',
+          'createdAt',
+          'createdBy'
+        ])
+        && data.keys().hasOnly([
+          'eventId',
+          'branchId',
+          'previousStatus',
+          'nextStatus',
+          'resilienceMode',
+          'message',
+          'isRealMeasurement',
+          'timestampMs',
+          'createdAt',
+          'createdBy'
+        ])
+        && isValidId(data.eventId)
+        && data.eventId == eventId
+        && isValidBranchId(data.branchId)
+        && data.previousStatus is string
+        && data.previousStatus in ['HEALTHY', 'DEGRADED', 'CONGESTED', 'OFFLINE']
+        && data.nextStatus is string
+        && data.nextStatus in ['HEALTHY', 'DEGRADED', 'CONGESTED', 'OFFLINE']
+        && data.resilienceMode is string
+        && data.resilienceMode in ['NORMAL', 'DEGRADED_THROTTLE', 'CACHE_FIRST_QUEUE', 'ISOLATED_OFFLINE']
+        && data.message is string
+        && data.message.size() >= 3
+        && data.message.size() <= 280
+        && data.isRealMeasurement is bool
+        && data.timestampMs is int
+        && data.timestampMs > 0
+        && data.createdAt is timestamp
+        && isValidUid(data.createdBy);
+    }
+
+    function isValidResilienceOutbox(data, queueId) {
+      return data.keys().hasAll([
+          'queueId',
+          'branchId',
+          'summary',
+          'queuedAtMs',
+          'status',
+          'flushedAtMs',
+          'createdAt',
+          'updatedAt',
+          'createdBy',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'queueId',
+          'branchId',
+          'summary',
+          'queuedAtMs',
+          'status',
+          'flushedAtMs',
+          'createdAt',
+          'updatedAt',
+          'createdBy',
+          'updatedBy'
+        ])
+        && isValidId(data.queueId)
+        && data.queueId == queueId
+        && isValidBranchId(data.branchId)
+        && data.summary is string
+        && data.summary.size() >= 2
+        && data.summary.size() <= 240
+        && data.queuedAtMs is int
+        && data.queuedAtMs > 0
+        && data.status is string
+        && data.status in ['queued', 'flushed']
+        && isNullableTimestampMs(data.flushedAtMs)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && isValidUid(data.createdBy)
+        && isValidUid(data.updatedBy);
+    }
+
+    // =========================================================================
+    // CHECKPOINT 1 MATCH BLOCKS (Preserved + Module Seed Sentinels)
+    // =========================================================================
+
+    match /branches/{branchId} {
+      allow get: if isVerifiedUser()
+        && isValidBranchId(branchId)
+        && (resource == null || existing().status == 'active');
+
+      allow list: if isVerifiedUser()
+        && existing().status == 'active';
+
+      allow create: if isVerifiedUser()
+        && isValidBranchId(branchId)
+        && isValidBranch(incoming(), branchId)
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().lastSeen == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidBranchId(branchId)
+        && isValidBranch(incoming(), branchId)
+        && existing().status == 'active'
+        && incoming().branchId == existing().branchId
+        && incoming().city == existing().city
+        && incoming().status == existing().status
+        && incoming().createdAt == existing().createdAt
+        && incoming().createdBy == existing().createdBy
+        && incoming().lastSeen == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['lastSeen'])
+          ||
+          (
+            existing().createdBy == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'lastSeen'])
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    match /branchCounters/{prefix} {
+      allow get: if isVerifiedUser() && isValidPrefix(prefix);
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidPrefix(prefix)
+        && isValidBranchCounter(incoming(), prefix)
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidPrefix(prefix)
+        && isValidBranchCounter(incoming(), prefix)
+        && incoming().prefix == existing().prefix
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().lastNumber > existing().lastNumber
+        && incoming().diff(existing()).affectedKeys().hasOnly(['lastNumber', 'updatedAt', 'updatedBy']);
+
+      allow delete: if false;
+    }
+
+    match /system/{docId} {
+      allow get: if isVerifiedUser()
+        && docId in ['initialSeed', 'paperSupplySeed', 'monitoringSeed', 'resourceSeed', 'networkResilienceSeed'];
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && docId in ['initialSeed', 'paperSupplySeed', 'monitoringSeed', 'resourceSeed', 'networkResilienceSeed']
+        && isValidSeedSentinel(incoming())
+        && incoming().seededBy == request.auth.uid
+        && incoming().seededAt == request.time;
+
+      allow update, delete: if false;
+    }
+
+    match /messages/{messageId} {
+      allow get: if isVerifiedUser()
+        && isValidId(messageId)
+        && (
+          resource == null
+          || existing().recipientBranchId is string
+          || existing().senderBranchId is string
+        );
+
+      allow list: if isVerifiedUser()
+        && (
+          existing().recipientBranchId is string
+          || existing().senderBranchId is string
+        );
+
+      allow create: if isVerifiedUser()
+        && isValidId(messageId)
+        && isValidMessage(incoming(), messageId)
+        && incoming().createdBy == request.auth.uid
+        && incoming().timestamp == request.time
+        && incoming().deliveryStatus == 'sent'
+        && branchExists(incoming().senderBranchId)
+        && branchExists(incoming().recipientBranchId);
+
+      allow update: if isVerifiedUser()
+        && isValidId(messageId)
+        && isValidMessage(incoming(), messageId)
+        && existing().deliveryStatus != 'read'
+        && incoming().messageId == existing().messageId
+        && incoming().senderBranchId == existing().senderBranchId
+        && incoming().recipientBranchId == existing().recipientBranchId
+        && incoming().content == existing().content
+        && incoming().timestamp == existing().timestamp
+        && incoming().createdBy == existing().createdBy
+        && incoming().diff(existing()).affectedKeys().hasOnly(['deliveryStatus'])
+        && (
+          (existing().deliveryStatus == 'sent' && incoming().deliveryStatus in ['delivered', 'read'])
+          || (existing().deliveryStatus == 'delivered' && incoming().deliveryStatus == 'read')
+        );
+
+      allow delete: if false;
+    }
+
+    // =========================================================================
+    // CHECKPOINT 3 MATCH BLOCKS (Paper Supply Chain)
+    // =========================================================================
+
+    match /paperSettings/{settingId} {
+      allow get: if isVerifiedUser() && settingId == 'thresholds';
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && settingId == 'thresholds'
+        && isValidPaperThresholds(incoming(), settingId)
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && settingId == 'thresholds'
+        && isValidPaperThresholds(incoming(), settingId)
+        && incoming().settingId == existing().settingId
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'lowStockSheets',
+          'mediumStockSheets',
+          'maxCapacitySheets',
+          'updatedAt',
+          'updatedBy'
+        ]);
+
+      allow delete: if false;
+    }
+
+    match /paperInventories/{branchId} {
+      allow get: if isVerifiedUser()
+        && isValidBranchId(branchId)
+        && (resource == null || existing().branchId == branchId);
+
+      allow list: if isVerifiedUser() && isBoundedQuery(200);
+
+      allow create: if isVerifiedUser()
+        && isValidBranchId(branchId)
+        && isValidPaperInventory(incoming(), branchId)
+        && incoming().createdBy == request.auth.uid
+        && incoming().updatedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && branchExists(branchId);
+
+      allow update: if isVerifiedUser()
+        && isValidBranchId(branchId)
+        && isValidPaperInventory(incoming(), branchId)
+        && incoming().branchId == existing().branchId
+        && incoming().trayId == existing().trayId
+        && incoming().createdAt == existing().createdAt
+        && incoming().createdBy == existing().createdBy
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Sensor or simulated reading inventory sync
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'branchName',
+            'city',
+            'currentSheets',
+            'maxCapacitySheets',
+            'lowThresholdSheets',
+            'mediumThresholdSheets',
+            'stockStatus',
+            'deviceId',
+            'dataOrigin',
+            'isHardwareVerified',
+            'lastUpdatedMs',
+            'sensorDistanceCm',
+            'updatedAt',
+            'updatedBy'
+          ])
+          ||
+          // Action 2: Threshold-only re-evaluation
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'maxCapacitySheets',
+            'lowThresholdSheets',
+            'mediumThresholdSheets',
+            'stockStatus',
+            'updatedAt',
+            'updatedBy'
+          ])
+        );
+
+      allow delete: if false;
+    }
+
+    match /paperReadings/{readingId} {
+      allow get: if isVerifiedUser()
+        && isValidId(readingId)
+        && (resource == null || existing().branchId is string);
+
+      allow list: if isVerifiedUser() && isBoundedQuery(200);
+
+      allow create: if isVerifiedUser()
+        && isValidId(readingId)
+        && isValidPaperReading(incoming(), readingId)
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && branchExists(incoming().branchId);
+
+      allow update, delete: if false;
+    }
+
+    match /paperDevices/{deviceId} {
+      allow get: if isVerifiedUser()
+        && isValidId(deviceId)
+        && (resource == null || existing().branchId is string);
+
+      allow list: if isVerifiedUser() && isBoundedQuery(200);
+
+      allow create: if isVerifiedUser()
+        && isValidId(deviceId)
+        && isValidPaperDevice(incoming(), deviceId)
+        && incoming().createdBy == request.auth.uid
+        && incoming().updatedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && branchExists(incoming().branchId);
+
+      allow update: if isVerifiedUser()
+        && isValidId(deviceId)
+        && isValidPaperDevice(incoming(), deviceId)
+        && incoming().deviceId == existing().deviceId
+        && incoming().branchId == existing().branchId
+        && incoming().createdAt == existing().createdAt
+        && incoming().createdBy == existing().createdBy
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'label',
+          'protocol',
+          'origin',
+          'isHardwareVerified',
+          'connectionStatus',
+          'lastHeartbeatAtMs',
+          'latestSheetsRemaining',
+          'latestDistanceCm',
+          'mqttTopic',
+          'firmwareVersion',
+          'updatedAt',
+          'updatedBy'
+        ]);
+
+      allow delete: if false;
+    }
+
+    match /paperAlerts/{alertId} {
+      allow get: if isVerifiedUser()
+        && isValidId(alertId)
+        && (resource == null || existing().branchId is string);
+
+      allow list: if isVerifiedUser() && isBoundedQuery(200);
+
+      allow create: if isVerifiedUser()
+        && isValidId(alertId)
+        && isValidPaperAlert(incoming(), alertId)
+        && incoming().createdBy == request.auth.uid
+        && incoming().updatedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && branchExists(incoming().branchId);
+
+      allow update: if isVerifiedUser()
+        && isValidId(alertId)
+        && isValidPaperAlert(incoming(), alertId)
+        && incoming().alertId == existing().alertId
+        && incoming().branchId == existing().branchId
+        && incoming().isHardwareAlert == existing().isHardwareAlert
+        && incoming().timestampMs == existing().timestampMs
+        && incoming().createdAt == existing().createdAt
+        && incoming().createdBy == existing().createdBy
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Acknowledge alert
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'acknowledged',
+            'acknowledgedAtMs',
+            'updatedAt',
+            'updatedBy'
+          ])
+          ||
+          // Action 2: Deduplicate active breach / resolve condition / threshold re-eval
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'branchName',
+            'deviceId',
+            'currentSheets',
+            'thresholdSheets',
+            'stockStatus',
+            'severity',
+            'origin',
+            'activeCondition',
+            'lastTriggeredAtMs',
+            'resolvedAtMs',
+            'suppressedDuplicates',
+            'updatedAt',
+            'updatedBy'
+          ])
+        );
+
+      allow delete: if false;
+    }
+
+    // =========================================================================
+    // CHECKPOINT 2 MATCH BLOCKS (Smart Office Monitoring & Resource Management)
+    // =========================================================================
+
+    match /monitoringSettings/{settingId} {
+      allow get: if isVerifiedUser() && settingId == 'thresholds';
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && settingId == 'thresholds'
+        && isValidMonitoringThresholds(incoming(), settingId)
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && settingId == 'thresholds'
+        && isValidMonitoringThresholds(incoming(), settingId)
+        && incoming().settingId == existing().settingId
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'temperature',
+          'humidity',
+          'occupancy',
+          'electricity',
+          'updatedAt',
+          'updatedBy'
+        ]);
+
+      allow delete: if false;
+    }
+
+    match /monitoringReadings/{readingId} {
+      allow get: if isVerifiedUser()
+        && isValidId(readingId)
+        && (resource == null || existing().branchId is string);
+
+      allow list: if isVerifiedUser() && isBoundedQuery(200);
+
+      allow create: if isVerifiedUser()
+        && isValidId(readingId)
+        && isValidMonitoringReading(incoming(), readingId)
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && branchExists(incoming().branchId);
+
+      allow update, delete: if false;
+    }
+
+    match /monitoringAlerts/{alertId} {
+      allow get: if isVerifiedUser()
+        && isValidId(alertId)
+        && (resource == null || existing().branchId is string);
+
+      allow list: if isVerifiedUser() && isBoundedQuery(200);
+
+      allow create: if isVerifiedUser()
+        && isValidId(alertId)
+        && isValidMonitoringAlert(incoming(), alertId)
+        && incoming().createdBy == request.auth.uid
+        && incoming().updatedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && branchExists(incoming().branchId);
+
+      allow update: if isVerifiedUser()
+        && isValidId(alertId)
+        && isValidMonitoringAlert(incoming(), alertId)
+        && incoming().alertId == existing().alertId
+        && incoming().branchId == existing().branchId
+        && incoming().sensorType == existing().sensorType
+        && incoming().timestampMs == existing().timestampMs
+        && incoming().createdAt == existing().createdAt
+        && incoming().createdBy == existing().createdBy
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Acknowledge alert
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'acknowledged',
+            'acknowledgedAtMs',
+            'updatedAt',
+            'updatedBy'
+          ])
+          ||
+          // Action 2: Deduplicate / update severity / resolve condition
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'severity',
+            'readingValue',
+            'thresholdValue',
+            'lastTriggeredAtMs',
+            'activeCondition',
+            'resolvedAtMs',
+            'suppressedDuplicates',
+            'updatedAt',
+            'updatedBy'
+          ])
+        );
+
+      allow delete: if false;
+    }
+
+    match /officeResources/{resourceId} {
+      allow get: if isVerifiedUser()
+        && isValidId(resourceId)
+        && (resource == null || existing().branchId is string);
+
+      allow list: if isVerifiedUser() && isBoundedQuery(200);
+
+      allow create: if isVerifiedUser()
+        && isValidId(resourceId)
+        && isValidOfficeResource(incoming(), resourceId)
+        && incoming().createdBy == request.auth.uid
+        && incoming().updatedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && branchExists(incoming().branchId);
+
+      allow update: if isVerifiedUser()
+        && isValidId(resourceId)
+        && isValidOfficeResource(incoming(), resourceId)
+        && incoming().resourceId == existing().resourceId
+        && incoming().branchId == existing().branchId
+        && incoming().createdAt == existing().createdAt
+        && incoming().createdBy == existing().createdBy
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Inventory edit / restock
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name',
+            'category',
+            'totalQuantity',
+            'allocatedQuantity',
+            'availableQuantity',
+            'minimumThreshold',
+            'lastUpdatedMs',
+            'updatedAt',
+            'updatedBy'
+          ])
+          ||
+          // Action 2: Approved transfer debit/credit quantity update
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'totalQuantity',
+            'availableQuantity',
+            'lastUpdatedMs',
+            'updatedAt',
+            'updatedBy'
+          ])
+        );
+
+      allow delete: if false;
+    }
+
+    match /resourceRequests/{requestId} {
+      allow get: if isVerifiedUser()
+        && isValidId(requestId)
+        && (resource == null || existing().sourceBranchId is string);
+
+      allow list: if isVerifiedUser() && isBoundedQuery(200);
+
+      allow create: if isVerifiedUser()
+        && isValidId(requestId)
+        && isValidResourceRequest(incoming(), requestId)
+        && incoming().status == 'Pending'
+        && incoming().createdBy == request.auth.uid
+        && incoming().updatedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && branchExists(incoming().sourceBranchId)
+        && branchExists(incoming().destinationBranchId);
+
+      allow update: if isVerifiedUser()
+        && isValidId(requestId)
+        && isValidResourceRequest(incoming(), requestId)
+        // Terminal State Locking: Completed and Rejected requests are locked forever
+        && existing().status in ['Pending', 'Approved']
+        && incoming().requestId == existing().requestId
+        && incoming().sourceBranchId == existing().sourceBranchId
+        && incoming().destinationBranchId == existing().destinationBranchId
+        && incoming().resourceId == existing().resourceId
+        && incoming().resourceName == existing().resourceName
+        && incoming().category == existing().category
+        && incoming().requestedQuantity == existing().requestedQuantity
+        && incoming().reason == existing().reason
+        && incoming().createdAtMs == existing().createdAtMs
+        && incoming().createdAt == existing().createdAt
+        && incoming().createdBy == existing().createdBy
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Approve or Reject a Pending request
+          (
+            existing().status == 'Pending'
+            && incoming().status in ['Approved', 'Rejected']
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status',
+              'reviewNote',
+              'updatedAtMs',
+              'updatedAt',
+              'updatedBy'
+            ])
+          )
+          ||
+          // Action 2: Complete an Approved request
+          (
+            existing().status == 'Approved'
+            && incoming().status == 'Completed'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status',
+              'updatedAtMs',
+              'updatedAt',
+              'updatedBy'
+            ])
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    match /resourceTransactions/{transactionId} {
+      allow get: if isVerifiedUser()
+        && isValidId(transactionId)
+        && (resource == null || existing().sourceBranchId is string);
+
+      allow list: if isVerifiedUser() && isBoundedQuery(200);
+
+      allow create: if isVerifiedUser()
+        && isValidId(transactionId)
+        && isValidResourceTransaction(incoming(), transactionId)
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && branchExists(incoming().sourceBranchId)
+        && branchExists(incoming().destinationBranchId);
+
+      allow update, delete: if false;
+    }
+
+    match /lowStockAlerts/{alertId} {
+      allow get: if isVerifiedUser()
+        && isValidId(alertId)
+        && (resource == null || existing().branchId is string);
+
+      allow list: if isVerifiedUser() && isBoundedQuery(200);
+
+      allow create: if isVerifiedUser()
+        && isValidId(alertId)
+        && isValidLowStockAlert(incoming(), alertId)
+        && incoming().createdBy == request.auth.uid
+        && incoming().updatedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && branchExists(incoming().branchId);
+
+      allow update: if isVerifiedUser()
+        && isValidId(alertId)
+        && isValidLowStockAlert(incoming(), alertId)
+        && incoming().alertId == existing().alertId
+        && incoming().resourceId == existing().resourceId
+        && incoming().branchId == existing().branchId
+        && incoming().timestampMs == existing().timestampMs
+        && incoming().createdAt == existing().createdAt
+        && incoming().createdBy == existing().createdBy
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Acknowledge low stock alert
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'acknowledged',
+            'acknowledgedAtMs',
+            'updatedAt',
+            'updatedBy'
+          ])
+          ||
+          // Action 2: Update quantities / severity / resolve low stock alert
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'resourceName',
+            'availableQuantity',
+            'minimumThreshold',
+            'severity',
+            'activeCondition',
+            'resolvedAtMs',
+            'updatedAt',
+            'updatedBy'
+          ])
+        );
+
+      allow delete: if false;
+    }
+
+    // =========================================================================
+    // CHECKPOINT 4 MATCH BLOCKS (Network Resilience & Cloud Migration)
+    // =========================================================================
+
+    match /networkSettings/{settingId} {
+      allow get: if isVerifiedUser() && settingId == 'thresholds';
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && settingId == 'thresholds'
+        && isValidNetworkThresholds(incoming(), settingId)
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && settingId == 'thresholds'
+        && isValidNetworkThresholds(incoming(), settingId)
+        && incoming().settingId == existing().settingId
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'latencyWarningMs',
+          'latencyCriticalMs',
+          'packetLossWarningPct',
+          'packetLossCriticalPct',
+          'jitterWarningMs',
+          'updatedAt',
+          'updatedBy'
+        ]);
+
+      allow delete: if false;
+    }
+
+    match /networkSnapshots/{branchId} {
+      allow get: if isVerifiedUser()
+        && isValidBranchId(branchId)
+        && (resource == null || existing().branchId == branchId);
+
+      allow list: if isVerifiedUser() && isBoundedQuery(200);
+
+      allow create: if isVerifiedUser()
+        && isValidBranchId(branchId)
+        && isValidNetworkSnapshot(incoming(), branchId)
+        && incoming().createdBy == request.auth.uid
+        && incoming().updatedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && branchExists(branchId);
+
+      allow update: if isVerifiedUser()
+        && isValidBranchId(branchId)
+        && isValidNetworkSnapshot(incoming(), branchId)
+        && incoming().branchId == existing().branchId
+        && incoming().createdAt == existing().createdAt
+        && incoming().createdBy == existing().createdBy
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Probe or simulated telemetry snapshot update
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'branchName',
+            'city',
+            'healthStatus',
+            'latencyMs',
+            'jitterMs',
+            'packetLossPct',
+            'throughputKbps',
+            'origin',
+            'isRealMeasurement',
+            'resilienceMode',
+            'lastCheckedAtMs',
+            'probeRegion',
+            'updatedAt',
+            'updatedBy'
+          ])
+          ||
+          // Action 2: Threshold-only health status re-evaluation
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'healthStatus',
+            'resilienceMode',
+            'updatedAt',
+            'updatedBy'
+          ])
+        );
+
+      allow delete: if false;
+    }
+
+    match /networkSamples/{sampleId} {
+      allow get: if isVerifiedUser()
+        && isValidId(sampleId)
+        && (resource == null || existing().branchId is string);
+
+      allow list: if isVerifiedUser() && isBoundedQuery(200);
+
+      allow create: if isVerifiedUser()
+        && isValidId(sampleId)
+        && isValidNetworkSample(incoming(), sampleId)
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && branchExists(incoming().branchId);
+
+      allow update, delete: if false;
+    }
+
+    match /networkAlerts/{alertId} {
+      allow get: if isVerifiedUser()
+        && isValidId(alertId)
+        && (resource == null || existing().branchId is string);
+
+      allow list: if isVerifiedUser() && isBoundedQuery(200);
+
+      allow create: if isVerifiedUser()
+        && isValidId(alertId)
+        && isValidNetworkAlert(incoming(), alertId)
+        && incoming().createdBy == request.auth.uid
+        && incoming().updatedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && branchExists(incoming().branchId);
+
+      allow update: if isVerifiedUser()
+        && isValidId(alertId)
+        && isValidNetworkAlert(incoming(), alertId)
+        && incoming().alertId == existing().alertId
+        && incoming().branchId == existing().branchId
+        && incoming().metricType == existing().metricType
+        && incoming().isRealMeasurement == existing().isRealMeasurement
+        && incoming().timestampMs == existing().timestampMs
+        && incoming().createdAt == existing().createdAt
+        && incoming().createdBy == existing().createdBy
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Acknowledge congestion alert
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'acknowledged',
+            'acknowledgedAtMs',
+            'updatedAt',
+            'updatedBy'
+          ])
+          ||
+          // Action 2: Deduplicate active breach / resolve condition
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'observedValue',
+            'thresholdValue',
+            'severity',
+            'origin',
+            'activeCondition',
+            'lastTriggeredAtMs',
+            'resolvedAtMs',
+            'suppressedDuplicates',
+            'updatedAt',
+            'updatedBy'
+          ])
+        );
+
+      allow delete: if false;
+    }
+
+    match /resilienceLogs/{eventId} {
+      allow get: if isVerifiedUser()
+        && isValidId(eventId)
+        && (resource == null || existing().branchId is string);
+
+      allow list: if isVerifiedUser() && isBoundedQuery(200);
+
+      allow create: if isVerifiedUser()
+        && isValidId(eventId)
+        && isValidResilienceLog(incoming(), eventId)
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && branchExists(incoming().branchId);
+
+      allow update, delete: if false;
+    }
+
+    match /resilienceOutbox/{queueId} {
+      allow get: if isVerifiedUser()
+        && isValidId(queueId)
+        && (resource == null || existing().branchId is string);
+
+      allow list: if isVerifiedUser() && isBoundedQuery(200);
+
+      allow create: if isVerifiedUser()
+        && isValidId(queueId)
+        && isValidResilienceOutbox(incoming(), queueId)
+        && incoming().status == 'queued'
+        && incoming().createdBy == request.auth.uid
+        && incoming().updatedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && branchExists(incoming().branchId);
+
+      allow update: if isVerifiedUser()
+        && isValidId(queueId)
+        && isValidResilienceOutbox(incoming(), queueId)
+        // Terminal State Locking: Flushed items are immutable
+        && existing().status == 'queued'
+        && incoming().status == 'flushed'
+        && incoming().queueId == existing().queueId
+        && incoming().branchId == existing().branchId
+        && incoming().summary == existing().summary
+        && incoming().queuedAtMs == existing().queuedAtMs
+        && incoming().createdAt == existing().createdAt
+        && incoming().createdBy == existing().createdBy
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status',
+          'flushedAtMs',
+          'updatedAt',
+          'updatedBy'
+        ]);
+
+      allow delete: if false;
+    }
+  }
+}

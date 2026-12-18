@@ -1,0 +1,1175 @@
+{
+  "entities": {
+    "Branch": {
+      "title": "Branch",
+      "description": "An office branch registered in the BranchConnect distributed infrastructure.",
+      "type": "object",
+      "properties": {
+        "branchId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z]{3}-[0-9]{2}$",
+          "description": "Unique branch code composed of 3 uppercase city letters, a hyphen, and a 2-digit counter (e.g., BLR-01)."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Official display name of the office branch."
+        },
+        "city": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 60,
+          "description": "City where the branch operates."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active"],
+          "description": "Registration state only. Always set to active."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the branch was registered."
+        },
+        "lastSeen": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when a branch terminal last checked in."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Authenticated user UID that registered or seeded the branch."
+        }
+      },
+      "required": [
+        "branchId",
+        "name",
+        "city",
+        "status",
+        "createdAt",
+        "lastSeen",
+        "createdBy"
+      ]
+    },
+    "BranchCounter": {
+      "title": "BranchCounter",
+      "description": "Atomic sequence counter per 3-letter city prefix used inside Firestore transactions to prevent duplicate branch IDs.",
+      "type": "object",
+      "properties": {
+        "prefix": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 3,
+          "pattern": "^[A-Z]{3}$",
+          "description": "Three-letter uppercase city prefix."
+        },
+        "lastNumber": {
+          "type": "integer",
+          "description": "Highest sequence number allocated for this prefix (1 to 99)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest counter increment."
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Authenticated user UID that incremented the counter."
+        }
+      },
+      "required": [
+        "prefix",
+        "lastNumber",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "SeedSentinel": {
+      "title": "SeedSentinel",
+      "description": "Singleton sentinel document recording one-time initialization for Checkpoint modules.",
+      "type": "object",
+      "properties": {
+        "seeded": {
+          "type": "boolean",
+          "description": "True once initial records have been created."
+        },
+        "seededAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when seeding completed."
+        },
+        "seededBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Authenticated user UID that executed initial seeding."
+        }
+      },
+      "required": [
+        "seeded",
+        "seededAt",
+        "seededBy"
+      ]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "A branch-to-branch communication message stored in Firestore.",
+      "type": "object",
+      "properties": {
+        "messageId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique Firestore message identifier matching the document ID."
+        },
+        "senderBranchId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z]{3}-[0-9]{2}$",
+          "description": "Branch ID of the sending office."
+        },
+        "recipientBranchId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z]{3}-[0-9]{2}$",
+          "description": "Branch ID of the receiving office."
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "Plain-text message body."
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-generated timestamp when the message was sent."
+        },
+        "deliveryStatus": {
+          "type": "string",
+          "enum": ["sent", "delivered", "read"],
+          "description": "Delivery lifecycle status of the message."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Authenticated user UID that dispatched the message."
+        }
+      },
+      "required": [
+        "messageId",
+        "senderBranchId",
+        "recipientBranchId",
+        "content",
+        "timestamp",
+        "deliveryStatus",
+        "createdBy"
+      ]
+    },
+    "PaperSupplyThresholdSettings": {
+      "title": "PaperSupplyThresholdSettings",
+      "description": "Global paper supply LOW/MEDIUM/capacity threshold settings.",
+      "type": "object",
+      "properties": {
+        "settingId": {
+          "type": "string",
+          "enum": ["thresholds"]
+        },
+        "lowStockSheets": { "type": "integer" },
+        "mediumStockSheets": { "type": "integer" },
+        "maxCapacitySheets": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": [
+        "settingId",
+        "lowStockSheets",
+        "mediumStockSheets",
+        "maxCapacitySheets",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "BranchPaperInventory": {
+      "title": "BranchPaperInventory",
+      "description": "Current paper tray stock state for a registered branch (Checkpoint 3).",
+      "type": "object",
+      "properties": {
+        "branchId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z]{3}-[0-9]{2}$"
+        },
+        "branchName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "currentSheets": { "type": "integer" },
+        "maxCapacitySheets": { "type": "integer" },
+        "lowThresholdSheets": { "type": "integer" },
+        "mediumThresholdSheets": { "type": "integer" },
+        "stockStatus": { "type": "string", "enum": ["HIGH", "MEDIUM", "LOW"] },
+        "deviceId": { "type": "string", "maxLength": 80, "description": "Device ID or null." },
+        "dataOrigin": {
+          "type": "string",
+          "enum": ["esp32_mqtt", "node_red", "thingsboard", "simulation"]
+        },
+        "isHardwareVerified": { "type": "boolean" },
+        "lastUpdatedMs": { "type": "integer" },
+        "sensorDistanceCm": { "type": "number", "description": "HC-SR04 air gap cm or null." },
+        "trayId": { "type": "string", "minLength": 2, "maxLength": 48 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": [
+        "branchId",
+        "branchName",
+        "city",
+        "currentSheets",
+        "maxCapacitySheets",
+        "lowThresholdSheets",
+        "mediumThresholdSheets",
+        "stockStatus",
+        "deviceId",
+        "dataOrigin",
+        "isHardwareVerified",
+        "lastUpdatedMs",
+        "sensorDistanceCm",
+        "trayId",
+        "createdAt",
+        "updatedAt",
+        "createdBy",
+        "updatedBy"
+      ]
+    },
+    "PaperStockReading": {
+      "title": "PaperStockReading",
+      "description": "Immutable paper tray telemetry reading log entry (Checkpoint 3).",
+      "type": "object",
+      "properties": {
+        "readingId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "branchId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z]{3}-[0-9]{2}$"
+        },
+        "deviceId": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "sheetsRemaining": { "type": "integer" },
+        "percentage": { "type": "integer" },
+        "distanceCm": { "type": "number", "description": "Distance cm or null." },
+        "stockStatus": { "type": "string", "enum": ["HIGH", "MEDIUM", "LOW"] },
+        "origin": {
+          "type": "string",
+          "enum": ["esp32_mqtt", "node_red", "thingsboard", "simulation"]
+        },
+        "isHardwareVerified": { "type": "boolean" },
+        "protocol": {
+          "type": "string",
+          "enum": ["mqtt_bridge", "node_red_http", "thingsboard_telemetry", "ui_simulator"]
+        },
+        "timestampMs": { "type": "integer" },
+        "note": { "type": "string", "maxLength": 240, "description": "Optional note or null." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": [
+        "readingId",
+        "branchId",
+        "deviceId",
+        "sheetsRemaining",
+        "percentage",
+        "distanceCm",
+        "stockStatus",
+        "origin",
+        "isHardwareVerified",
+        "protocol",
+        "timestampMs",
+        "note",
+        "createdAt",
+        "createdBy"
+      ]
+    },
+    "PaperSupplyDevice": {
+      "title": "PaperSupplyDevice",
+      "description": "Registered paper tray sensor node (ESP32 / Node-RED / ThingsBoard / Sim).",
+      "type": "object",
+      "properties": {
+        "deviceId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "branchId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z]{3}-[0-9]{2}$"
+        },
+        "label": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "protocol": {
+          "type": "string",
+          "enum": ["mqtt_bridge", "node_red_http", "thingsboard_telemetry", "ui_simulator"]
+        },
+        "origin": {
+          "type": "string",
+          "enum": ["esp32_mqtt", "node_red", "thingsboard", "simulation"]
+        },
+        "isHardwareVerified": { "type": "boolean" },
+        "connectionStatus": {
+          "type": "string",
+          "enum": ["Connected", "Stale", "Disconnected", "Simulated"]
+        },
+        "lastHeartbeatAtMs": { "type": "integer" },
+        "latestSheetsRemaining": { "type": "integer" },
+        "latestDistanceCm": { "type": "number" },
+        "mqttTopic": { "type": "string", "maxLength": 160 },
+        "firmwareVersion": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": [
+        "deviceId",
+        "branchId",
+        "label",
+        "protocol",
+        "origin",
+        "isHardwareVerified",
+        "connectionStatus",
+        "lastHeartbeatAtMs",
+        "latestSheetsRemaining",
+        "latestDistanceCm",
+        "mqttTopic",
+        "firmwareVersion",
+        "createdAt",
+        "updatedAt",
+        "createdBy",
+        "updatedBy"
+      ]
+    },
+    "PaperStockAlert": {
+      "title": "PaperStockAlert",
+      "description": "Deduplicated low paper stock alert with hardware/simulation separation.",
+      "type": "object",
+      "properties": {
+        "alertId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "branchId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z]{3}-[0-9]{2}$"
+        },
+        "branchName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "deviceId": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "currentSheets": { "type": "integer" },
+        "thresholdSheets": { "type": "integer" },
+        "stockStatus": { "type": "string", "enum": ["HIGH", "MEDIUM", "LOW"] },
+        "severity": { "type": "string", "enum": ["warning", "critical"] },
+        "origin": {
+          "type": "string",
+          "enum": ["esp32_mqtt", "node_red", "thingsboard", "simulation"]
+        },
+        "isHardwareAlert": { "type": "boolean" },
+        "activeCondition": { "type": "boolean" },
+        "acknowledged": { "type": "boolean" },
+        "acknowledgedAtMs": { "type": "integer" },
+        "timestampMs": { "type": "integer" },
+        "lastTriggeredAtMs": { "type": "integer" },
+        "resolvedAtMs": { "type": "integer" },
+        "suppressedDuplicates": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": [
+        "alertId",
+        "branchId",
+        "branchName",
+        "deviceId",
+        "currentSheets",
+        "thresholdSheets",
+        "stockStatus",
+        "severity",
+        "origin",
+        "isHardwareAlert",
+        "activeCondition",
+        "acknowledged",
+        "acknowledgedAtMs",
+        "timestampMs",
+        "lastTriggeredAtMs",
+        "resolvedAtMs",
+        "suppressedDuplicates",
+        "createdAt",
+        "updatedAt",
+        "createdBy",
+        "updatedBy"
+      ]
+    },
+    "MonitoringThresholdSettings": {
+      "title": "MonitoringThresholdSettings",
+      "description": "Smart Office Monitoring environmental/occupancy/energy thresholds.",
+      "type": "object",
+      "properties": {
+        "settingId": { "type": "string", "enum": ["thresholds"] },
+        "temperature": { "type": "number" },
+        "humidity": { "type": "number" },
+        "occupancy": { "type": "integer" },
+        "electricity": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": [
+        "settingId",
+        "temperature",
+        "humidity",
+        "occupancy",
+        "electricity",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "MonitoringReading": {
+      "title": "MonitoringReading",
+      "description": "Smart Office Monitoring sensor reading (Checkpoint 2).",
+      "type": "object",
+      "properties": {
+        "readingId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "branchId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z]{3}-[0-9]{2}$"
+        },
+        "sensorType": {
+          "type": "string",
+          "enum": ["temperature", "humidity", "occupancy", "electricity"]
+        },
+        "value": { "type": "number" },
+        "unit": { "type": "string", "enum": ["°C", "%", "people", "kWh"] },
+        "timestampMs": { "type": "integer" },
+        "dataSource": { "type": "string", "enum": ["simulation", "actual_sensor"] },
+        "deviceId": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": [
+        "readingId",
+        "branchId",
+        "sensorType",
+        "value",
+        "unit",
+        "timestampMs",
+        "dataSource",
+        "deviceId",
+        "createdAt",
+        "createdBy"
+      ]
+    },
+    "MonitoringAlert": {
+      "title": "MonitoringAlert",
+      "description": "Smart Office Monitoring threshold breach alert (Checkpoint 2).",
+      "type": "object",
+      "properties": {
+        "alertId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "alertType": { "type": "string", "minLength": 3, "maxLength": 80 },
+        "sensorType": {
+          "type": "string",
+          "enum": ["temperature", "humidity", "occupancy", "electricity"]
+        },
+        "branchId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z]{3}-[0-9]{2}$"
+        },
+        "severity": { "type": "string", "enum": ["warning", "critical"] },
+        "readingValue": { "type": "number" },
+        "unit": { "type": "string", "enum": ["°C", "%", "people", "kWh"] },
+        "thresholdValue": { "type": "number" },
+        "timestampMs": { "type": "integer" },
+        "lastTriggeredAtMs": { "type": "integer" },
+        "acknowledged": { "type": "boolean" },
+        "acknowledgedAtMs": { "type": "integer" },
+        "activeCondition": { "type": "boolean" },
+        "resolvedAtMs": { "type": "integer" },
+        "suppressedDuplicates": { "type": "integer" },
+        "dataSource": { "type": "string", "enum": ["simulation", "actual_sensor"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": [
+        "alertId",
+        "alertType",
+        "sensorType",
+        "branchId",
+        "severity",
+        "readingValue",
+        "unit",
+        "thresholdValue",
+        "timestampMs",
+        "lastTriggeredAtMs",
+        "acknowledged",
+        "acknowledgedAtMs",
+        "activeCondition",
+        "resolvedAtMs",
+        "suppressedDuplicates",
+        "dataSource",
+        "createdAt",
+        "updatedAt",
+        "createdBy",
+        "updatedBy"
+      ]
+    },
+    "OfficeResource": {
+      "title": "OfficeResource",
+      "description": "Branch-level office asset inventory record (Checkpoint 2).",
+      "type": "object",
+      "properties": {
+        "resourceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Office equipment",
+            "Computers and electronics",
+            "Furniture",
+            "Stationery",
+            "Electrical supplies",
+            "Other office supplies"
+          ]
+        },
+        "branchId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z]{3}-[0-9]{2}$"
+        },
+        "totalQuantity": { "type": "integer" },
+        "allocatedQuantity": { "type": "integer" },
+        "availableQuantity": { "type": "integer" },
+        "minimumThreshold": { "type": "integer" },
+        "lastUpdatedMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": [
+        "resourceId",
+        "name",
+        "category",
+        "branchId",
+        "totalQuantity",
+        "allocatedQuantity",
+        "availableQuantity",
+        "minimumThreshold",
+        "lastUpdatedMs",
+        "createdAt",
+        "updatedAt",
+        "createdBy",
+        "updatedBy"
+      ]
+    },
+    "ResourceTransferRequest": {
+      "title": "ResourceTransferRequest",
+      "description": "Inter-branch resource transfer request with approval lifecycle (Checkpoint 2).",
+      "type": "object",
+      "properties": {
+        "requestId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sourceBranchId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z]{3}-[0-9]{2}$"
+        },
+        "destinationBranchId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z]{3}-[0-9]{2}$"
+        },
+        "resourceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "resourceName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Office equipment",
+            "Computers and electronics",
+            "Furniture",
+            "Stationery",
+            "Electrical supplies",
+            "Other office supplies"
+          ]
+        },
+        "requestedQuantity": { "type": "integer" },
+        "reason": { "type": "string", "minLength": 3, "maxLength": 240 },
+        "createdAtMs": { "type": "integer" },
+        "updatedAtMs": { "type": "integer" },
+        "status": {
+          "type": "string",
+          "enum": ["Pending", "Approved", "Rejected", "Completed"]
+        },
+        "reviewNote": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": [
+        "requestId",
+        "sourceBranchId",
+        "destinationBranchId",
+        "resourceId",
+        "resourceName",
+        "category",
+        "requestedQuantity",
+        "reason",
+        "createdAtMs",
+        "updatedAtMs",
+        "status",
+        "reviewNote",
+        "createdAt",
+        "updatedAt",
+        "createdBy",
+        "updatedBy"
+      ]
+    },
+    "ResourceTransaction": {
+      "title": "ResourceTransaction",
+      "description": "Immutable stock movement and inter-branch transfer ledger record.",
+      "type": "object",
+      "properties": {
+        "transactionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "resourceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "resourceName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "sourceBranchId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z]{3}-[0-9]{2}$"
+        },
+        "destinationBranchId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z]{3}-[0-9]{2}$"
+        },
+        "quantityTransferred": { "type": "integer" },
+        "transactionType": {
+          "type": "string",
+          "enum": ["Inter-Branch Transfer", "Stock Added", "Stock Adjusted"]
+        },
+        "timestampMs": { "type": "integer" },
+        "requestRef": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": [
+        "transactionId",
+        "resourceId",
+        "resourceName",
+        "sourceBranchId",
+        "destinationBranchId",
+        "quantityTransferred",
+        "transactionType",
+        "timestampMs",
+        "requestRef",
+        "createdAt",
+        "createdBy"
+      ]
+    },
+    "LowStockAlert": {
+      "title": "LowStockAlert",
+      "description": "Office resource low-stock alert record (Checkpoint 2).",
+      "type": "object",
+      "properties": {
+        "alertId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "resourceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "resourceName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "branchId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z]{3}-[0-9]{2}$"
+        },
+        "availableQuantity": { "type": "integer" },
+        "minimumThreshold": { "type": "integer" },
+        "severity": { "type": "string", "enum": ["warning", "critical"] },
+        "timestampMs": { "type": "integer" },
+        "acknowledged": { "type": "boolean" },
+        "acknowledgedAtMs": { "type": "integer" },
+        "activeCondition": { "type": "boolean" },
+        "resolvedAtMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": [
+        "alertId",
+        "resourceId",
+        "resourceName",
+        "branchId",
+        "availableQuantity",
+        "minimumThreshold",
+        "severity",
+        "timestampMs",
+        "acknowledged",
+        "acknowledgedAtMs",
+        "activeCondition",
+        "resolvedAtMs",
+        "createdAt",
+        "updatedAt",
+        "createdBy",
+        "updatedBy"
+      ]
+    },
+    "NetworkThresholdSettings": {
+      "title": "NetworkThresholdSettings",
+      "description": "Configurable congestion thresholds for latency, packet loss, and jitter (Checkpoint 4).",
+      "type": "object",
+      "properties": {
+        "settingId": { "type": "string", "enum": ["thresholds"] },
+        "latencyWarningMs": { "type": "integer" },
+        "latencyCriticalMs": { "type": "integer" },
+        "packetLossWarningPct": { "type": "number" },
+        "packetLossCriticalPct": { "type": "number" },
+        "jitterWarningMs": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": [
+        "settingId",
+        "latencyWarningMs",
+        "latencyCriticalMs",
+        "packetLossWarningPct",
+        "packetLossCriticalPct",
+        "jitterWarningMs",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "BranchNetworkSnapshot": {
+      "title": "BranchNetworkSnapshot",
+      "description": "Latest branch network health snapshot & resilience mode (Checkpoint 4).",
+      "type": "object",
+      "properties": {
+        "branchId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z]{3}-[0-9]{2}$"
+        },
+        "branchName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "healthStatus": {
+          "type": "string",
+          "enum": ["HEALTHY", "DEGRADED", "CONGESTED", "OFFLINE"]
+        },
+        "latencyMs": { "type": "integer" },
+        "jitterMs": { "type": "integer" },
+        "packetLossPct": { "type": "number" },
+        "throughputKbps": { "type": "integer" },
+        "origin": {
+          "type": "string",
+          "enum": ["vercel_edge_probe", "browser_probe", "firestore_listener", "simulation"]
+        },
+        "isRealMeasurement": { "type": "boolean" },
+        "resilienceMode": {
+          "type": "string",
+          "enum": ["NORMAL", "DEGRADED_THROTTLE", "CACHE_FIRST_QUEUE", "ISOLATED_OFFLINE"]
+        },
+        "lastCheckedAtMs": { "type": "integer" },
+        "probeRegion": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": [
+        "branchId",
+        "branchName",
+        "city",
+        "healthStatus",
+        "latencyMs",
+        "jitterMs",
+        "packetLossPct",
+        "throughputKbps",
+        "origin",
+        "isRealMeasurement",
+        "resilienceMode",
+        "lastCheckedAtMs",
+        "probeRegion",
+        "createdAt",
+        "updatedAt",
+        "createdBy",
+        "updatedBy"
+      ]
+    },
+    "BranchNetworkSample": {
+      "title": "BranchNetworkSample",
+      "description": "Immutable latency/jitter/packet-loss telemetry sample (Checkpoint 4).",
+      "type": "object",
+      "properties": {
+        "sampleId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "branchId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z]{3}-[0-9]{2}$"
+        },
+        "latencyMs": { "type": "integer" },
+        "jitterMs": { "type": "integer" },
+        "packetLossPct": { "type": "number" },
+        "throughputKbps": { "type": "integer" },
+        "origin": {
+          "type": "string",
+          "enum": ["vercel_edge_probe", "browser_probe", "firestore_listener", "simulation"]
+        },
+        "isRealMeasurement": { "type": "boolean" },
+        "healthStatus": {
+          "type": "string",
+          "enum": ["HEALTHY", "DEGRADED", "CONGESTED", "OFFLINE"]
+        },
+        "timestampMs": { "type": "integer" },
+        "note": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": [
+        "sampleId",
+        "branchId",
+        "latencyMs",
+        "jitterMs",
+        "packetLossPct",
+        "throughputKbps",
+        "origin",
+        "isRealMeasurement",
+        "healthStatus",
+        "timestampMs",
+        "note",
+        "createdAt",
+        "createdBy"
+      ]
+    },
+    "NetworkCongestionAlert": {
+      "title": "NetworkCongestionAlert",
+      "description": "Deduplicated congestion/outage alert separating real probes from simulation.",
+      "type": "object",
+      "properties": {
+        "alertId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "branchId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z]{3}-[0-9]{2}$"
+        },
+        "branchName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "metricType": { "type": "string", "enum": ["latency", "packet_loss", "outage"] },
+        "observedValue": { "type": "number" },
+        "thresholdValue": { "type": "number" },
+        "unit": { "type": "string", "enum": ["ms", "%"] },
+        "severity": { "type": "string", "enum": ["warning", "critical"] },
+        "origin": {
+          "type": "string",
+          "enum": ["vercel_edge_probe", "browser_probe", "firestore_listener", "simulation"]
+        },
+        "isRealMeasurement": { "type": "boolean" },
+        "activeCondition": { "type": "boolean" },
+        "acknowledged": { "type": "boolean" },
+        "acknowledgedAtMs": { "type": "integer" },
+        "timestampMs": { "type": "integer" },
+        "lastTriggeredAtMs": { "type": "integer" },
+        "resolvedAtMs": { "type": "integer" },
+        "suppressedDuplicates": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": [
+        "alertId",
+        "branchId",
+        "branchName",
+        "metricType",
+        "observedValue",
+        "thresholdValue",
+        "unit",
+        "severity",
+        "origin",
+        "isRealMeasurement",
+        "activeCondition",
+        "acknowledged",
+        "acknowledgedAtMs",
+        "timestampMs",
+        "lastTriggeredAtMs",
+        "resolvedAtMs",
+        "suppressedDuplicates",
+        "createdAt",
+        "updatedAt",
+        "createdBy",
+        "updatedBy"
+      ]
+    },
+    "ResilienceEventLog": {
+      "title": "ResilienceEventLog",
+      "description": "Immutable resilience state transition log entry (Checkpoint 4).",
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "branchId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z]{3}-[0-9]{2}$"
+        },
+        "previousStatus": {
+          "type": "string",
+          "enum": ["HEALTHY", "DEGRADED", "CONGESTED", "OFFLINE"]
+        },
+        "nextStatus": {
+          "type": "string",
+          "enum": ["HEALTHY", "DEGRADED", "CONGESTED", "OFFLINE"]
+        },
+        "resilienceMode": {
+          "type": "string",
+          "enum": ["NORMAL", "DEGRADED_THROTTLE", "CACHE_FIRST_QUEUE", "ISOLATED_OFFLINE"]
+        },
+        "message": { "type": "string", "minLength": 3, "maxLength": 280 },
+        "isRealMeasurement": { "type": "boolean" },
+        "timestampMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": [
+        "eventId",
+        "branchId",
+        "previousStatus",
+        "nextStatus",
+        "resilienceMode",
+        "message",
+        "isRealMeasurement",
+        "timestampMs",
+        "createdAt",
+        "createdBy"
+      ]
+    },
+    "QueuedResilienceDispatch": {
+      "title": "QueuedResilienceDispatch",
+      "description": "Buffered resilience dispatch queued during degraded/offline drills and flushed on recovery.",
+      "type": "object",
+      "properties": {
+        "queueId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "branchId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z]{3}-[0-9]{2}$"
+        },
+        "summary": { "type": "string", "minLength": 2, "maxLength": 240 },
+        "queuedAtMs": { "type": "integer" },
+        "status": { "type": "string", "enum": ["queued", "flushed"] },
+        "flushedAtMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": [
+        "queueId",
+        "branchId",
+        "summary",
+        "queuedAtMs",
+        "status",
+        "flushedAtMs",
+        "createdAt",
+        "updatedAt",
+        "createdBy",
+        "updatedBy"
+      ]
+    }
+  },
+  "firestore": {
+    "/branches/{branchId}": {
+      "schema": { "$ref": "#/entities/Branch" },
+      "description": "Registered office branches indexed by deterministic branchId (e.g., BLR-01, MUM-01, DEL-01)."
+    },
+    "/branchCounters/{prefix}": {
+      "schema": { "$ref": "#/entities/BranchCounter" },
+      "description": "Per-city-prefix transactional sequence counters for collision-free branch ID generation."
+    },
+    "/system/{docId}": {
+      "schema": { "$ref": "#/entities/SeedSentinel" },
+      "description": "System initialization metadata for initialSeed, paperSupplySeed, monitoringSeed, resourceSeed, and networkResilienceSeed."
+    },
+    "/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/Message" },
+      "description": "Inter-branch messages addressed by senderBranchId and recipientBranchId."
+    },
+    "/paperSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/PaperSupplyThresholdSettings" },
+      "description": "Global Paper Supply thresholds singleton (settingId == thresholds)."
+    },
+    "/paperInventories/{branchId}": {
+      "schema": { "$ref": "#/entities/BranchPaperInventory" },
+      "description": "Branch-wise current paper stock levels."
+    },
+    "/paperReadings/{readingId}": {
+      "schema": { "$ref": "#/entities/PaperStockReading" },
+      "description": "Paper tray telemetry history across ESP32, Node-RED, ThingsBoard, and simulation."
+    },
+    "/paperDevices/{deviceId}": {
+      "schema": { "$ref": "#/entities/PaperSupplyDevice" },
+      "description": "IoT paper sensor device registry and last heartbeat telemetry."
+    },
+    "/paperAlerts/{alertId}": {
+      "schema": { "$ref": "#/entities/PaperStockAlert" },
+      "description": "Low paper stock alerts with hardware/simulation isolation."
+    },
+    "/monitoringSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/MonitoringThresholdSettings" },
+      "description": "Smart Office Monitoring thresholds singleton (settingId == thresholds)."
+    },
+    "/monitoringReadings/{readingId}": {
+      "schema": { "$ref": "#/entities/MonitoringReading" },
+      "description": "Smart Office environmental, occupancy, and electricity telemetry."
+    },
+    "/monitoringAlerts/{alertId}": {
+      "schema": { "$ref": "#/entities/MonitoringAlert" },
+      "description": "Deduplicated Smart Office Monitoring threshold breach alerts."
+    },
+    "/officeResources/{resourceId}": {
+      "schema": { "$ref": "#/entities/OfficeResource" },
+      "description": "Branch-wise office equipment and resource inventory."
+    },
+    "/resourceRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/ResourceTransferRequest" },
+      "description": "Inter-branch resource transfer requests."
+    },
+    "/resourceTransactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/ResourceTransaction" },
+      "description": "Immutable stock movement and completed transfer ledger."
+    },
+    "/lowStockAlerts/{alertId}": {
+      "schema": { "$ref": "#/entities/LowStockAlert" },
+      "description": "Deduplicated resource low-stock alerts."
+    },
+    "/networkSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/NetworkThresholdSettings" },
+      "description": "Network congestion thresholds singleton (settingId == thresholds)."
+    },
+    "/networkSnapshots/{branchId}": {
+      "schema": { "$ref": "#/entities/BranchNetworkSnapshot" },
+      "description": "Latest branch network health snapshot and resilience mode."
+    },
+    "/networkSamples/{sampleId}": {
+      "schema": { "$ref": "#/entities/BranchNetworkSample" },
+      "description": "Historical real-probe and simulated network latency/packet-loss samples."
+    },
+    "/networkAlerts/{alertId}": {
+      "schema": { "$ref": "#/entities/NetworkCongestionAlert" },
+      "description": "Deduplicated latency, packet-loss, and outage alerts."
+    },
+    "/resilienceLogs/{eventId}": {
+      "schema": { "$ref": "#/entities/ResilienceEventLog" },
+      "description": "Audit log of branch resilience state transitions."
+    },
+    "/resilienceOutbox/{queueId}": {
+      "schema": { "$ref": "#/entities/QueuedResilienceDispatch" },
+      "description": "Buffered outage/congestion dispatches and flush status."
+    }
+  }
+}

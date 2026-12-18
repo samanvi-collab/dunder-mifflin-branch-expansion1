@@ -5,13 +5,17 @@ import { DashboardLayout } from './components/DashboardLayout';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { auth, isFirebaseConfigured } from './firebase/config';
 import { useBranchMessages } from './hooks/useBranchMessages';
+import { useNetworkResilience } from './hooks/useNetworkResilience';
+import { usePaperSupply } from './hooks/usePaperSupply';
 import { useResourceManagement } from './hooks/useResourceManagement';
 import { useSmartOfficeMonitoring } from './hooks/useSmartOfficeMonitoring';
 import { AnalyticsPage } from './pages/AnalyticsPage';
 import { BranchesPage } from './pages/BranchesPage';
 import { BranchSelectionPage } from './pages/BranchSelectionPage';
 import { MessagesPage } from './pages/MessagesPage';
+import { NetworkResiliencePage } from './pages/NetworkResiliencePage';
 import { OverviewPage } from './pages/OverviewPage';
+import { PaperSupplyPage } from './pages/PaperSupplyPage';
 import { RegisterBranchPage } from './pages/RegisterBranchPage';
 import { ResourceManagementPage } from './pages/ResourceManagementPage';
 import { SmartOfficeMonitoringPage } from './pages/SmartOfficeMonitoringPage';
@@ -103,17 +107,33 @@ function BranchConnectApp() {
     branches,
   });
 
+  const paperSupply = usePaperSupply({
+    branches,
+    selectedBranchId,
+  });
+
+  const networkResilience = useNetworkResilience({
+    branches,
+    selectedBranchId,
+    firestoreConnectionState: messageState.connectionState,
+    isBrowserOnline: messageState.isOnline,
+  });
+
   const unifiedAlerts = useMemo(
     () =>
       buildUnifiedAlerts({
         monitoringAlerts: monitoring.alerts,
         lowStockAlerts: resourceState.lowStockAlerts,
+        paperStockAlerts: paperSupply.alerts,
+        networkAlerts: networkResilience.alerts,
         transferRequests: resourceState.requests,
         acknowledgedTransferKeys,
       }),
     [
       monitoring.alerts,
       resourceState.lowStockAlerts,
+      paperSupply.alerts,
+      networkResilience.alerts,
       resourceState.requests,
       acknowledgedTransferKeys,
     ]
@@ -125,6 +145,10 @@ function BranchConnectApp() {
         monitoring.acknowledgeAlert(item.sourceId);
       } else if (item.sourceKind === 'low_stock') {
         resourceState.acknowledgeLowStockAlert(item.sourceId);
+      } else if (item.sourceKind === 'paper_stock') {
+        paperSupply.acknowledgeAlert(item.sourceId);
+      } else if (item.sourceKind === 'network') {
+        networkResilience.acknowledgeAlert(item.sourceId);
       } else {
         setAcknowledgedTransferKeys((prev) => {
           const next = new Set(prev);
@@ -133,7 +157,7 @@ function BranchConnectApp() {
         });
       }
     },
-    [monitoring, resourceState]
+    [monitoring, resourceState, paperSupply, networkResilience]
   );
 
   const handleAcknowledgeAllUnifiedAlerts = useCallback(
@@ -144,6 +168,10 @@ function BranchConnectApp() {
           monitoring.acknowledgeAlert(item.sourceId);
         } else if (item.sourceKind === 'low_stock') {
           resourceState.acknowledgeLowStockAlert(item.sourceId);
+        } else if (item.sourceKind === 'paper_stock') {
+          paperSupply.acknowledgeAlert(item.sourceId);
+        } else if (item.sourceKind === 'network') {
+          networkResilience.acknowledgeAlert(item.sourceId);
         } else {
           transferIdsToAck.push(item.sourceId);
         }
@@ -156,7 +184,7 @@ function BranchConnectApp() {
         });
       }
     },
-    [monitoring, resourceState]
+    [monitoring, resourceState, paperSupply, networkResilience]
   );
 
   if (firestoreError) {
@@ -275,6 +303,8 @@ function BranchConnectApp() {
       messageState={messageState}
       monitoringAlertCount={monitoring.unacknowledgedAlertCount}
       resourceBadgeCount={resourceState.unacknowledgedAlertCount + resourceState.pendingRequestCount}
+      paperSupplyBadgeCount={paperSupply.unacknowledgedAlertCount}
+      networkBadgeCount={networkResilience.unacknowledgedAlertCount}
       unifiedAlerts={unifiedAlerts}
       onAcknowledgeUnifiedAlert={handleAcknowledgeUnifiedAlert}
       onSelectChatPartner={setPreferredChatPartnerId}
@@ -289,6 +319,8 @@ function BranchConnectApp() {
           messageState={messageState}
           monitoring={monitoring}
           resourceState={resourceState}
+          paperSupply={paperSupply}
+          networkResilience={networkResilience}
           preferredChatPartnerId={preferredChatPartnerId}
           onSelectBranch={handleSelectBranch}
           onRefreshCheckIn={handleRefreshCheckIn}
@@ -336,6 +368,31 @@ function BranchConnectApp() {
           selectedBranchId={selectedBranchId}
           onSelectBranch={handleSelectBranch}
           resourceState={resourceState}
+        />
+      )}
+
+      {activeSection === 'paper-supply' && (
+        <PaperSupplyPage
+          branches={branches}
+          selectedBranch={selectedBranch}
+          selectedBranchId={selectedBranchId}
+          onSelectBranch={handleSelectBranch}
+          paperSupply={paperSupply}
+        />
+      )}
+
+      {activeSection === 'network-resilience' && (
+        <NetworkResiliencePage
+          branches={branches}
+          selectedBranch={selectedBranch}
+          selectedBranchId={selectedBranchId}
+          onSelectBranch={handleSelectBranch}
+          onNavigate={setActiveSection}
+          messageState={messageState}
+          monitoring={monitoring}
+          resourceState={resourceState}
+          paperSupply={paperSupply}
+          networkResilience={networkResilience}
         />
       )}
 

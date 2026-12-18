@@ -6,6 +6,8 @@ import {
   BellRing,
   Building2,
   ChevronDown,
+  Cloud,
+  FileSpreadsheet,
   Home,
   LogOut,
   Menu,
@@ -38,6 +40,8 @@ interface DashboardLayoutProps {
   messageState: UseBranchMessagesResult;
   monitoringAlertCount?: number;
   resourceBadgeCount?: number;
+  paperSupplyBadgeCount?: number;
+  networkBadgeCount?: number;
   unifiedAlerts?: UnifiedAlertItem[];
   onAcknowledgeUnifiedAlert?: (item: UnifiedAlertItem) => void;
   onSelectChatPartner?: (branchId: string) => void;
@@ -56,6 +60,8 @@ const NAV_ITEMS: ReadonlyArray<{
   { id: 'select', label: 'Connectivity', icon: Radio },
   { id: 'monitoring', label: 'Smart Monitoring', icon: Activity },
   { id: 'resources', label: 'Resource Management', icon: Package },
+  { id: 'paper-supply', label: 'Paper Supply', icon: FileSpreadsheet },
+  { id: 'network-resilience', label: 'Cloud & Network', icon: Cloud },
   { id: 'alerts', label: 'Alert Center', icon: BellRing },
   { id: 'analytics', label: 'Analytics', icon: BarChart3 },
 ];
@@ -72,6 +78,8 @@ export function DashboardLayout({
   messageState,
   monitoringAlertCount = 0,
   resourceBadgeCount = 0,
+  paperSupplyBadgeCount = 0,
+  networkBadgeCount = 0,
   unifiedAlerts = [],
   onAcknowledgeUnifiedAlert,
   onSelectChatPartner,
@@ -189,6 +197,16 @@ export function DashboardLayout({
                 {item.id === 'resources' && resourceBadgeCount > 0 && (
                   <span className="min-w-5 h-5 px-1.5 rounded-full bg-[#F5E4C8] text-[#8A5012] border border-[#E4C293] font-mono text-[11px] font-bold tabular-nums flex items-center justify-center">
                     {resourceBadgeCount}
+                  </span>
+                )}
+                {item.id === 'paper-supply' && paperSupplyBadgeCount > 0 && (
+                  <span className="min-w-5 h-5 px-1.5 rounded-full bg-[#F5E4C8] text-[#8A5012] border border-[#E4C293] font-mono text-[11px] font-bold tabular-nums flex items-center justify-center">
+                    {paperSupplyBadgeCount}
+                  </span>
+                )}
+                {item.id === 'network-resilience' && networkBadgeCount > 0 && (
+                  <span className="min-w-5 h-5 px-1.5 rounded-full bg-[#FDEEEF] text-[#B83B4B] border border-[#B83B4B]/25 font-mono text-[11px] font-bold tabular-nums flex items-center justify-center">
+                    {networkBadgeCount}
                   </span>
                 )}
                 {item.id === 'alerts' && unackedUnifiedCount > 0 && (

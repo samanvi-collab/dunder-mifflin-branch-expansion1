@@ -30,6 +30,8 @@ export type DashboardSection =
   | 'messages'
   | 'monitoring'
   | 'resources'
+  | 'paper-supply'
+  | 'network-resilience'
   | 'alerts'
   | 'select'
   | 'register'

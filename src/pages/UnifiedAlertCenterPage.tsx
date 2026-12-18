@@ -33,6 +33,8 @@ const CATEGORIES: readonly UnifiedAlertCategory[] = [
   'High Electricity',
   'Room Occupancy',
   'Low Stock',
+  'Paper Stock',
+  'Network Congestion',
   'Resource Transfer',
 ];
 
@@ -87,6 +89,8 @@ export function UnifiedAlertCenterPage({
       'High Electricity': 0,
       'Room Occupancy': 0,
       'Low Stock': 0,
+      'Paper Stock': 0,
+      'Network Congestion': 0,
       'Resource Transfer': 0,
     };
     for (const item of branchScopedAlerts) {
@@ -155,7 +159,7 @@ export function UnifiedAlertCenterPage({
       </div>
 
       {/* Category Breakdown Cards */}
-      <section aria-label="Alert categories" className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+      <section aria-label="Alert categories" className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
         {CATEGORIES.map((category) => {
           const isSelected = categoryFilter === category;
           const count = categoryCounts[category];

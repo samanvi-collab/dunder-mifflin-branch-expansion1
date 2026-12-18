@@ -23,6 +23,8 @@ import { DashboardChatPanel } from '../components/DashboardChatPanel';
 import { MessageAnalyticsCard } from '../components/MessageAnalyticsCard';
 import { OrbitalBranchNetwork } from '../components/OrbitalBranchNetwork';
 import type { UseBranchMessagesResult } from '../hooks/useBranchMessages';
+import type { UseNetworkResilienceResult } from '../hooks/useNetworkResilience';
+import type { UsePaperSupplyResult } from '../hooks/usePaperSupply';
 import type { UseResourceManagementResult } from '../hooks/useResourceManagement';
 import type { UseSmartOfficeMonitoringResult } from '../hooks/useSmartOfficeMonitoring';
 import type { Branch, DashboardSection } from '../types/branch';
@@ -42,6 +44,8 @@ interface OverviewPageProps {
   messageState: UseBranchMessagesResult;
   monitoring?: UseSmartOfficeMonitoringResult;
   resourceState?: UseResourceManagementResult;
+  paperSupply?: UsePaperSupplyResult;
+  networkResilience?: UseNetworkResilienceResult;
   preferredChatPartnerId?: string | null;
   onSelectBranch: (branchId: string) => Promise<void>;
   onRefreshCheckIn: () => Promise<void>;
@@ -86,6 +90,8 @@ export function OverviewPage({
   messageState,
   monitoring,
   resourceState,
+  paperSupply,
+  networkResilience,
   preferredChatPartnerId,
   onSelectBranch,
   onRefreshCheckIn,
@@ -777,6 +783,56 @@ export function OverviewPage({
                     }}
                   />
                 </div>
+              </div>
+            </section>
+          )}
+
+          {/* Paper Supply & Cloud Network Summary (Checkpoints 3 & 4) */}
+          {(paperSupply || networkResilience) && (
+            <section className="na-glass-panel na-card-hover rounded-3xl p-5 space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-semibold text-[#1E1B1A]">
+                    Supply &amp; Cloud Network
+                  </h2>
+                  <p className="text-[11px] text-[#6E655F]">Checkpoints 3 &amp; 4 status</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('network-resilience')}
+                  className="text-xs font-medium text-[#9F6B74] hover:text-[#7D4E57] shrink-0 cursor-pointer"
+                >
+                  Open Cloud
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 text-xs">
+                {paperSupply && (
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('paper-supply')}
+                    className="na-glass-subpanel rounded-2xl p-2.5 text-left hover:border-[#9F6B74]/30 cursor-pointer"
+                  >
+                    <p className="text-[10px] text-[#6E655F]">Low Paper Trays</p>
+                    <p className="mt-0.5 text-base font-bold font-mono tabular-nums text-[#1E1B1A]">
+                      {paperSupply.inventories.filter((i) => i.stockStatus === 'LOW').length} /{' '}
+                      {paperSupply.inventories.length}
+                    </p>
+                  </button>
+                )}
+                {networkResilience && (
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('network-resilience')}
+                    className="na-glass-subpanel rounded-2xl p-2.5 text-left hover:border-[#9F6B74]/30 cursor-pointer"
+                  >
+                    <p className="text-[10px] text-[#6E655F]">Healthy Links</p>
+                    <p className="mt-0.5 text-base font-bold font-mono tabular-nums text-[#2B7A5B]">
+                      {networkResilience.snapshots.filter((s) => s.healthStatus === 'HEALTHY').length}{' '}
+                      / {networkResilience.snapshots.length}
+                    </p>
+                  </button>
+                )}
               </div>
             </section>
           )}

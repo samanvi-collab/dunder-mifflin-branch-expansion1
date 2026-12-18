@@ -1,4 +1,6 @@
 import type { MonitoringAlert } from '../types/monitoring';
+import type { NetworkCongestionAlert } from '../types/networkResilience';
+import type { PaperStockAlert } from '../types/paperSupply';
 import type { LowStockAlert, ResourceTransferRequest } from '../types/resource';
 
 export type UnifiedAlertCategory =
@@ -6,13 +8,15 @@ export type UnifiedAlertCategory =
   | 'High Electricity'
   | 'Room Occupancy'
   | 'Low Stock'
+  | 'Paper Stock'
+  | 'Network Congestion'
   | 'Resource Transfer';
 
 export type UnifiedAlertSeverity = 'info' | 'warning' | 'critical';
 
 export interface UnifiedAlertItem {
   id: string;
-  sourceKind: 'monitoring' | 'low_stock' | 'transfer';
+  sourceKind: 'monitoring' | 'low_stock' | 'paper_stock' | 'network' | 'transfer';
   sourceId: string;
   category: UnifiedAlertCategory;
   branchId: string;
@@ -23,7 +27,7 @@ export interface UnifiedAlertItem {
   timestamp: number;
   acknowledged: boolean;
   activeCondition: boolean;
-  navigateTo: 'monitoring' | 'resources';
+  navigateTo: 'monitoring' | 'resources' | 'paper-supply' | 'network-resilience';
 }
 
 function mapMonitoringCategory(sensorType: MonitoringAlert['sensorType']): UnifiedAlertCategory {
@@ -37,6 +41,8 @@ export function buildUnifiedAlerts(params: {
   lowStockAlerts: LowStockAlert[];
   transferRequests: ResourceTransferRequest[];
   acknowledgedTransferKeys: ReadonlySet<string>;
+  paperStockAlerts?: PaperStockAlert[];
+  networkAlerts?: NetworkCongestionAlert[];
 }): UnifiedAlertItem[] {
   const items: UnifiedAlertItem[] = [];
 
@@ -71,6 +77,50 @@ export function buildUnifiedAlerts(params: {
       acknowledged: alert.acknowledged,
       activeCondition: alert.activeCondition,
       navigateTo: 'resources',
+    });
+  }
+
+  for (const alert of params.paperStockAlerts ?? []) {
+    const provenanceLabel = alert.isHardwareAlert
+      ? `Device (${alert.origin.toUpperCase()})`
+      : 'Demo / Simulation';
+    items.push({
+      id: `pap:${alert.alertId}`,
+      sourceKind: 'paper_stock',
+      sourceId: alert.alertId,
+      category: 'Paper Stock',
+      branchId: alert.branchId,
+      title: `Low Paper Stock: ${alert.branchName}`,
+      detail: `${alert.currentSheets} sheets remaining (Threshold: ${alert.thresholdSheets}) · ${alert.deviceId} · ${provenanceLabel}`,
+      severity: alert.severity,
+      timestamp: alert.lastTriggeredAt || alert.timestamp,
+      acknowledged: alert.acknowledged,
+      activeCondition: alert.activeCondition,
+      navigateTo: 'paper-supply',
+    });
+  }
+
+  for (const alert of params.networkAlerts ?? []) {
+    const label =
+      alert.metricType === 'outage'
+        ? 'Branch Connectivity Outage'
+        : alert.metricType === 'latency'
+          ? 'High Network Latency'
+          : 'Network Packet Loss';
+    const provenance = alert.isRealMeasurement ? `Real (${alert.origin})` : 'Simulated Demo';
+    items.push({
+      id: `net:${alert.alertId}`,
+      sourceKind: 'network',
+      sourceId: alert.alertId,
+      category: 'Network Congestion',
+      branchId: alert.branchId,
+      title: `${label}: ${alert.branchName}`,
+      detail: `Observed ${alert.observedValue}${alert.unit} vs threshold ${alert.thresholdValue}${alert.unit} · ${provenance}`,
+      severity: alert.severity,
+      timestamp: alert.lastTriggeredAt || alert.timestamp,
+      acknowledged: alert.acknowledged,
+      activeCondition: alert.activeCondition,
+      navigateTo: 'network-resilience',
     });
   }
 
